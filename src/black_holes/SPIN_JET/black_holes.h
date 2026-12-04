@@ -150,6 +150,15 @@ __attribute__((always_inline)) INLINE static float black_holes_compute_timestep(
     /* Pick the shorter of the two feedback time steps */
     double bh_timestep = min(dt_jet, dt_heat);
 
+    /* In the LRD phase no feedback energy is stored, so the feedback time
+     * steps are irrelevant (they pinned the BH at the minimum step in
+     * LRD_base_boost). Limit the fractional growth of the BH instead.
+     * in_lrd_phase can only be 1 when use_lrd_confinement is on. */
+    if (bp->in_lrd_phase) {
+      bh_timestep = props->lrd_max_mass_growth_per_step * bp->subgrid_mass /
+                    bp->accretion_rate;
+    }
+
     /* See if the spin evolution time step is even smaller */
     bh_timestep = min(bh_timestep, bp->dt_ang_mom);
 
@@ -226,6 +235,15 @@ __attribute__((always_inline)) INLINE static void black_holes_first_init_bpart(
   bp->eddington_fraction_unsuppressed = 0.01f;
   bp->in_lrd_phase = 0;
   bp->lrd_confined_mass = 0.f;
+  bp->lrd_episode_time = 0.f;
+  bp->lrd_total_time = 0.f;
+  bp->lrd_number_of_episodes = 0;
+  bp->lrd_last_entry_scale_factor = -1.f;
+  bp->lrd_last_exit_scale_factor = -1.f;
+  bp->lrd_spin_at_entry = 0.f;
+  bp->lrd_spin_at_exit = 0.f;
+  bp->lrd_confined_energy = 0.f;
+  bp->eddington_fraction_gas_limited = 0.f;
   bp->jet_reservoir = 0.f;
   bp->total_jet_energy = 0.f;
   bp->wind_efficiency = 0.f;
@@ -708,10 +726,17 @@ __attribute__((always_inline)) INLINE static void black_holes_swallow_bpart(
   /* Update the jet reservoir */
   bpi->jet_reservoir += bpj->jet_reservoir;
 
-  /* Accumulate the mass grown in the LRD confined-feedback phase. The
-   * in_lrd_phase flag itself is recomputed every step, so it does not need to
-   * be merged. */
+  /* Accumulate the mass grown in the LRD confined-feedback phase. */
   bpi->lrd_confined_mass += bpj->lrd_confined_mass;
+
+  /* LRD exit bookkeeping. The episode state (in_lrd_phase, episode time,
+   * last entry/exit, spins) is kept from bpi. The confined energy is additive;
+   * for the total time and the number of episodes we keep the larger value,
+   * so that the per-BH episode limit is not reached just by merging. */
+  bpi->lrd_confined_energy += bpj->lrd_confined_energy;
+  bpi->lrd_total_time = max(bpi->lrd_total_time, bpj->lrd_total_time);
+  bpi->lrd_number_of_episodes =
+      max(bpi->lrd_number_of_episodes, bpj->lrd_number_of_episodes);
 
   /* Add up all the BH seeds */
   bpi->cumulative_number_seeds += bpj->cumulative_number_seeds;
@@ -950,6 +975,93 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
   /* Store it for output (threshold calibration / post-processing). */
   bp->eddington_fraction_unsuppressed = eddington_fraction_unsuppressed;
 
+  /* Determine whether the BH is in the LRD ("Little Red Dot") confined-
+   * feedback phase. While in this phase, the AGN feedback energy is assumed to
+   * be gravitationally confined and re-radiated as soft photospheric emission
+   * that does not couple to the galaxy-scale gas; the coupled-feedback
+   * reservoirs are therefore not fed (see below).
+   *
+   * Everything in this block is skipped when use_lrd_confinement is 0, so
+   * runs without the LRD phase are unchanged.
+   *
+   * Entry: f_ctrl > lrd_eddington_fraction, if the BH is still allowed to
+   * enter (number of episodes, mass limit).
+   * Exit (any of):
+   *  - f_ctrl < lrd_exit_eddington_fraction, once the episode is older than
+   *    lrd_min_episode_duration (hysteresis);
+   *  - E0: episode older than lrd_max_episode_duration;
+   *  - E0: subgrid mass above lrd_max_subgrid_mass;
+   * where f_ctrl is the raw Eddington ratio, or with E1 (lrd_gas_limited) the
+   * smaller of the raw ratio and the gas-limited rate M_avail / t_ff (in
+   * Eddington units). With the default parameters this reduces to the
+   * original gate (in the phase iff f_raw > lrd_eddington_fraction). */
+  if (props->use_lrd_confinement) {
+
+    double f_ctrl = eddington_fraction_unsuppressed;
+    double accr_rate_gas_limit = DBL_MAX;
+
+    if (props->lrd_gas_limited) {
+      /* E1: gas available to the BH = kernel gas mass minus the mass the BH
+       * has already taken beyond its dynamical mass (M_sub - M_dyn, gas that
+       * nibbling could not remove from the neighbours). It can be supplied at
+       * most on the free-fall time of the kernel-mean density. */
+      const double M_deficit = max(0., (double)bp->subgrid_mass - bp->mass);
+      const double M_avail = max(0., (double)bp->ngb_mass - M_deficit);
+      const double r_kernel_phys = kernel_gamma * bp->h * cosmo->a;
+      const double rho_kernel_phys =
+          bp->ngb_mass /
+          (4. * M_PI / 3. * r_kernel_phys * r_kernel_phys * r_kernel_phys);
+      if (M_avail > 0. && rho_kernel_phys > 0.) {
+        const double t_ff = sqrt(3. * M_PI / (32. * G * rho_kernel_phys));
+        accr_rate_gas_limit = M_avail / t_ff;
+      } else {
+        accr_rate_gas_limit = 0.;
+      }
+      bp->eddington_fraction_gas_limited = accr_rate_gas_limit / Eddington_rate;
+      f_ctrl = min(f_ctrl, (double)bp->eddington_fraction_gas_limited);
+    }
+
+    const double now = with_cosmology ? cosmo->a : time;
+
+    if (!bp->in_lrd_phase) {
+      const int can_enter =
+          (props->lrd_max_number_of_episodes == 0 ||
+           bp->lrd_number_of_episodes < props->lrd_max_number_of_episodes) &&
+          (props->lrd_max_subgrid_mass == 0.f ||
+           bp->subgrid_mass < props->lrd_max_subgrid_mass);
+      if (can_enter && f_ctrl > props->lrd_eddington_fraction) {
+        bp->in_lrd_phase = 1;
+        bp->lrd_number_of_episodes++;
+        bp->lrd_episode_time = 0.f;
+        bp->lrd_last_entry_scale_factor = now;
+        bp->lrd_spin_at_entry = bp->spin;
+      }
+    } else {
+      const int exit_by_rate =
+          bp->lrd_episode_time >= props->lrd_min_episode_duration &&
+          f_ctrl < props->lrd_exit_eddington_fraction;
+      const int exit_by_duration =
+          props->lrd_max_episode_duration > 0.f &&
+          bp->lrd_episode_time >= props->lrd_max_episode_duration;
+      const int exit_by_mass = props->lrd_max_subgrid_mass > 0.f &&
+                               bp->subgrid_mass >= props->lrd_max_subgrid_mass;
+      if (exit_by_rate || exit_by_duration || exit_by_mass) {
+        bp->in_lrd_phase = 0;
+        bp->lrd_last_exit_scale_factor = now;
+        bp->lrd_spin_at_exit = bp->spin;
+      }
+    }
+
+    if (bp->in_lrd_phase) {
+      /* E1: in the phase, the BH cannot accrete faster than the gas supply */
+      accr_rate = min(accr_rate, accr_rate_gas_limit);
+      bp->lrd_episode_time += dt;
+      bp->lrd_total_time += dt;
+    }
+  } else {
+    bp->in_lrd_phase = 0;
+  }
+
   accr_rate = min(accr_rate, props->f_Edd * Eddington_rate);
 
   /* Include the effects of the accretion efficiency */
@@ -975,21 +1087,6 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
   BH_CHECK_FINITE(bp, bp->radiative_efficiency, dt);
   BH_CHECK_FINITE(bp, bp->jet_efficiency, dt);
   BH_CHECK_FINITE(bp, bp->wind_efficiency, dt);
-
-  /* Determine whether the BH is in the LRD ("Little Red Dot") confined-
-   * feedback phase. The transition is governed purely by the raw, unsuppressed
-   * Bondi-based Eddington ratio exceeding a critical value (single-parameter
-   * criterion). While in this phase, the AGN feedback energy is assumed to be
-   * gravitationally confined and re-radiated as soft photospheric emission that
-   * does not couple to the galaxy-scale gas; the coupled-feedback reservoirs
-   * are therefore not fed (see below), and the BH grows without self-
-   * regulation. */
-  if (props->use_lrd_confinement &&
-      eddington_fraction_unsuppressed > props->lrd_eddington_fraction) {
-    bp->in_lrd_phase = 1;
-  } else {
-    bp->in_lrd_phase = 0;
-  }
 
   /* Define feedback-related quantities that we will update and need later on */
   double luminosity = 0.;
@@ -1163,6 +1260,13 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
     bp->energy_reservoir +=
         delta_m_0 * c * c *
         (props->epsilon_f * black_hole_radiative_efficiency(bp, props) +
+         black_hole_wind_efficiency(bp, props));
+  } else {
+    /* Record what was confined (lost vs delayed, see LRD notes) */
+    bp->lrd_confined_energy +=
+        delta_m_0 * c * c *
+        (props->eps_f_jet * black_hole_jet_efficiency(bp, props) +
+         props->epsilon_f * black_hole_radiative_efficiency(bp, props) +
          black_hole_wind_efficiency(bp, props));
   }
 
@@ -1795,6 +1899,15 @@ INLINE static void black_holes_create_from_gas(
   bp->eddington_fraction_unsuppressed = 0.01f;
   bp->in_lrd_phase = 0;
   bp->lrd_confined_mass = 0.f;
+  bp->lrd_episode_time = 0.f;
+  bp->lrd_total_time = 0.f;
+  bp->lrd_number_of_episodes = 0;
+  bp->lrd_last_entry_scale_factor = -1.f;
+  bp->lrd_last_exit_scale_factor = -1.f;
+  bp->lrd_spin_at_entry = 0.f;
+  bp->lrd_spin_at_exit = 0.f;
+  bp->lrd_confined_energy = 0.f;
+  bp->eddington_fraction_gas_limited = 0.f;
   bp->jet_reservoir = 0.f;
   bp->total_jet_energy = 0.f;
   bp->wind_efficiency = 0.f;

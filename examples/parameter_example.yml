@@ -875,6 +875,13 @@ SPINJETAGN:
   eddington_fraction_for_recording:   0.1        # Record the last time BHs reached an Eddington ratio above this threshold.
   use_lrd_confinement:                0          # (Optional) Enable the LRD ("Little Red Dot") confined-feedback phase [1] or not [0, default]. When on, AGN feedback is gated off while the raw (unsuppressed) Bondi-based Eddington ratio exceeds lrd_confinement_eddington_fraction.
   lrd_confinement_eddington_fraction: 100.       # Critical unsuppressed Bondi-based Eddington ratio above which the BH enters the LRD confined-feedback phase. Only used (and required) if use_lrd_confinement is 1.
+  lrd_exit_eddington_fraction:        100.       # (Optional) Exit threshold (hysteresis), must be <= lrd_confinement_eddington_fraction. Default: the entry threshold. Only used if use_lrd_confinement is 1, like all lrd_* parameters below.
+  lrd_min_episode_duration_Myr:       0.         # (Optional) Minimum time in an LRD episode before the Eddington-ratio exit can trigger. Default 0.
+  lrd_max_episode_duration_Myr:       0.         # (Optional) E0 exit: maximum duration of one LRD episode [Myr]. 0 (default) = no limit.
+  lrd_max_subgrid_mass_in_seed_masses: 0.        # (Optional) E0 exit: leave (and never re-enter) the LRD phase above this subgrid mass, in units of the seed mass. 0 (default) = no limit.
+  lrd_max_number_of_episodes:         0          # (Optional) E0: maximum number of LRD episodes per BH. 0 (default) = unlimited.
+  lrd_gas_limited:                    0          # (Optional) E1 exit [1] or not [0, default]: in the LRD phase, limit accretion to M_avail / t_ff of the kernel gas and use this rate in the entry/exit criterion.
+  lrd_max_mass_growth_per_step:       0.1        # (Optional) Maximum fractional subgrid-mass growth per BH time-step in the LRD phase (replaces the feedback time-step limits there). Default 0.1.
   use_nibbling:                       1          # Continuously transfer small amounts of mass from all gas neighbours to a black hole [1] or stochastically swallow whole gas particles [0]?
   min_gas_mass_for_nibbling_Msun:     9e5        # Minimum mass for a gas particle to be nibbled from [M_Sun]. Only used if use_nibbling is 1.
   coupling_efficiency:                0.15       # Fraction of the radiated energy that couples to the gas in feedback events.

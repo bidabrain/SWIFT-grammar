@@ -141,6 +141,36 @@ struct black_holes_props {
    * off). Single-parameter criterion (Schleicher, priv. comm.). */
   float lrd_eddington_fraction;
 
+  /* LRD exit mechanism. All of the following are only used when
+   * use_lrd_confinement is 1; with confinement off they are never read. */
+
+  /*! Raw (or gas-limited, see below) Eddington ratio below which a BH that is
+   * in the LRD phase leaves it (hysteresis: <= lrd_eddington_fraction). */
+  float lrd_exit_eddington_fraction;
+
+  /*! Minimum time (internal units) a BH stays in an LRD episode before the
+   * Eddington-ratio exit can trigger (0 = no minimum). */
+  float lrd_min_episode_duration;
+
+  /*! E0: maximum duration (internal units) of one LRD episode (0 = no limit) */
+  float lrd_max_episode_duration;
+
+  /*! E0: the BH leaves (and cannot re-enter) the LRD phase once its subgrid
+   * mass exceeds this value (internal units; 0 = no limit) */
+  float lrd_max_subgrid_mass;
+
+  /*! E0: maximum number of LRD episodes per BH (0 = unlimited) */
+  int lrd_max_number_of_episodes;
+
+  /*! E1: limit the accretion rate in the LRD phase by the gas available in
+   * the kernel, M_avail / t_ff, and use this limited rate in the entry/exit
+   * criterion */
+  int lrd_gas_limited;
+
+  /*! Maximum fractional growth of the subgrid mass per BH time-step while in
+   * the LRD phase (replaces the dt_heat / dt_jet limits in that phase) */
+  float lrd_max_mass_growth_per_step;
+
   /*! Switch for the Booth, Schaye 2009 model */
   int with_boost_factor;
 
@@ -557,6 +587,65 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
     /* Large sentinel: the threshold is never reached when confinement is off
      * (the gate is additionally guarded by use_lrd_confinement). */
     bp->lrd_eddington_fraction = 1.e30f;
+  }
+
+  /* LRD exit mechanism (only read when the LRD phase is on). The defaults
+   * reproduce the original gate: exit as soon as f < entry threshold, no other
+   * limit. */
+  if (bp->use_lrd_confinement) {
+    const double Myr_in_internal = 1.e6 * 365.25 * 24. * 3600. /
+                                   units_cgs_conversion_factor(us, UNIT_CONV_TIME);
+
+    bp->lrd_exit_eddington_fraction = parser_get_opt_param_float(
+        params, "SPINJETAGN:lrd_exit_eddington_fraction",
+        bp->lrd_eddington_fraction);
+    if (bp->lrd_exit_eddington_fraction <= 0.f ||
+        bp->lrd_exit_eddington_fraction > bp->lrd_eddington_fraction)
+      error(
+          "SPINJETAGN:lrd_exit_eddington_fraction must be in (0, "
+          "lrd_confinement_eddington_fraction] (got %g, entry threshold %g).",
+          bp->lrd_exit_eddington_fraction, bp->lrd_eddington_fraction);
+
+    bp->lrd_min_episode_duration =
+        parser_get_opt_param_float(params,
+                                   "SPINJETAGN:lrd_min_episode_duration_Myr", 0.f) *
+        Myr_in_internal;
+    bp->lrd_max_episode_duration =
+        parser_get_opt_param_float(params,
+                                   "SPINJETAGN:lrd_max_episode_duration_Myr", 0.f) *
+        Myr_in_internal;
+    bp->lrd_max_subgrid_mass =
+        parser_get_opt_param_float(
+            params, "SPINJETAGN:lrd_max_subgrid_mass_in_seed_masses", 0.f) *
+        bp->subgrid_seed_mass;
+    bp->lrd_max_number_of_episodes = parser_get_opt_param_int(
+        params, "SPINJETAGN:lrd_max_number_of_episodes", 0);
+    bp->lrd_gas_limited =
+        parser_get_opt_param_int(params, "SPINJETAGN:lrd_gas_limited", 0);
+    bp->lrd_max_mass_growth_per_step = parser_get_opt_param_float(
+        params, "SPINJETAGN:lrd_max_mass_growth_per_step", 0.1f);
+
+    if (bp->lrd_min_episode_duration < 0.f ||
+        bp->lrd_max_episode_duration < 0.f || bp->lrd_max_subgrid_mass < 0.f ||
+        bp->lrd_max_number_of_episodes < 0 ||
+        bp->lrd_max_mass_growth_per_step <= 0.f)
+      error("Invalid (negative) SPINJETAGN:lrd_* exit parameter.");
+
+    if (!bp->lrd_gas_limited && bp->lrd_max_episode_duration == 0.f &&
+        bp->lrd_max_subgrid_mass == 0.f)
+      warning(
+          "LRD confinement is on without an exit mechanism (lrd_gas_limited, "
+          "lrd_max_episode_duration_Myr and "
+          "lrd_max_subgrid_mass_in_seed_masses all off). A BH in the phase "
+          "can grow without bound (see tools/LRD/crash_nan_subgrid_mass.md).");
+  } else {
+    bp->lrd_exit_eddington_fraction = 1.e30f;
+    bp->lrd_min_episode_duration = 0.f;
+    bp->lrd_max_episode_duration = 0.f;
+    bp->lrd_max_subgrid_mass = 0.f;
+    bp->lrd_max_number_of_episodes = 0;
+    bp->lrd_gas_limited = 0;
+    bp->lrd_max_mass_growth_per_step = 0.1f;
   }
 
   /*  Booth Schaye (2009) Parameters */

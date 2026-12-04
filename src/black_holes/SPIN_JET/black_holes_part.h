@@ -232,6 +232,30 @@ struct bpart {
    * feedback phase (diagnostic for the confined-growth prediction). */
   float lrd_confined_mass;
 
+  /*! Time (internal units) spent in the current LRD episode */
+  float lrd_episode_time;
+
+  /*! Total time (internal units) spent in the LRD phase, all episodes */
+  float lrd_total_time;
+
+  /*! Number of times the BH has entered the LRD phase */
+  int lrd_number_of_episodes;
+
+  /*! Scale factor (time without cosmology) of the last LRD entry / exit */
+  float lrd_last_entry_scale_factor;
+  float lrd_last_exit_scale_factor;
+
+  /*! BH spin at the last LRD entry / exit */
+  float lrd_spin_at_entry;
+  float lrd_spin_at_exit;
+
+  /*! Feedback energy (thermal + jet) that would have been added to the
+   * reservoirs but was confined in the LRD phase */
+  float lrd_confined_energy;
+
+  /*! Gas-limited accretion rate M_avail / t_ff in Eddington units (E1) */
+  float eddington_fraction_gas_limited;
+
   /*! BH dimensionless spin */
   float spin;
 

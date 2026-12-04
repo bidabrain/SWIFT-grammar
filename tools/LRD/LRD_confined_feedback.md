@@ -143,3 +143,46 @@ one parameter suffices (answers Schleicher's post-processing question).
   measurement script (step C).
 - "check via post-processing whether you need both criteria" → the Spearman
   correlation + threshold-fraction tables in the same script.
+
+## 8. Exit mechanism (2026-12-04, branch `lrd_dev`)
+
+Why: without an exit the gate is an absorbing state (T3 runaway, `crash_nan_subgrid_mass.md` §7).
+Rule for every change below: **it only acts when `use_lrd_confinement: 1`.** With confinement off,
+`in_lrd_phase` stays 0, the new block in `black_holes_prepare_feedback` is skipped, the confined-energy
+branch and the LRD timestep branch are never taken, so the physics is unchanged. The new parameters are
+not even read. What does change for every run: the `bpart` struct (old restart files cannot be read)
+and 8 extra (zero) output fields.
+
+`in_lrd_phase` is now a state carried between steps (before: recomputed each step).
+
+| Step | Rule |
+|---|---|
+| f_ctrl | raw f_Edd (before cap); with E1: min(raw, f_gas), f_gas = (M_avail/t_ff)/Ṁ_Edd |
+| entry | not in phase, f_ctrl > `lrd_confinement_eddington_fraction`, episodes < `lrd_max_number_of_episodes` (0 = ∞), M_sub < mass limit |
+| exit (any) | f_ctrl < `lrd_exit_eddington_fraction` after `lrd_min_episode_duration_Myr`; episode ≥ `lrd_max_episode_duration_Myr` (E0); M_sub ≥ `lrd_max_subgrid_mass_in_seed_masses`×M_seed (E0) |
+| E1 accretion | in phase: Ṁ = min(Ṁ_raw, M_avail/t_ff, cap) |
+| timestep | in phase: dt_BH = `lrd_max_mass_growth_per_step`×M_sub/Ṁ (instead of dt_heat/dt_jet), still ≤ dt_ang_mom |
+
+E1 definitions: M_avail = ngb_mass − max(0, M_sub − M_dyn) (kernel gas minus what the BH already took beyond
+its dynamical mass; the nibbling floor is not used because `min_gas_mass_for_nibbling` = m_gas makes "mass above
+the floor" ≈ 0); t_ff = sqrt(3π / (32 G ρ_k)), ρ_k = ngb_mass / (4π/3 (γ_K h a)³).
+Order of magnitude (n_H ~ 1e-2, ngb_mass ~ 4e8 Msun): t_ff ~ 400 Myr, M_avail/t_ff ~ 1 Msun/yr, so
+f_gas ~ 1e8 Msun / M_BH. Seeds grow at the cap until ~1e6, then at ~1 Msun/yr, and exit at ~1e7–1e8 Msun.
+
+Defaults reproduce the old gate exactly (f_out = f_in, no t_min, no E0 limit, E1 off); then a warning is printed
+that there is no exit.
+
+Caveat for E0 by duration: at the cap of 100 the e-folding time is ~0.4 Myr (T3), so t_LRD = 10 or 30 Myr
+means 25–75 e-folds. A duration exit alone does not prevent runaway; use it with the mass limit or with E1.
+
+E2 (energy-budget release) not implemented yet. `LRDConfinedEnergies` records the energy it would use. Problem
+to solve first: with the kernel binding energy (G M_k² / r_k ~ 1e55 erg) the confined energy exceeds E_bind after
+~100 Msun of accretion, i.e. immediately; an envelope-scale (pc) binding energy is needed (question for Dominik).
+
+New outputs: `LRDNumberOfEpisodes`, `LRDTotalTimes`, `LRDLastEntryScaleFactors`, `LRDLastExitScaleFactors`
+(−1 = never), `LRDSpinsAtEntry`, `LRDSpinsAtExit`, `LRDConfinedEnergies`, `GasLimitedEddingtonFractions`
+(`num_fields` 66 → 74). Mergers: confined energy summed; total time and episode count = max; episode state from
+the surviving BH.
+
+Not done here on purpose (would change runs without LRD): boost scope B1/B2, double-precision M² in
+`black_hole_angular_momentum_magnitude()`.

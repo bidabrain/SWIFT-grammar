@@ -189,7 +189,7 @@ INLINE static void black_holes_write_particles(const struct bpart *bparts,
                                                const int with_cosmology) {
 
   /* Say how much we want to write */
-  *num_fields = 66;
+  *num_fields = 74;
 
   /* List what we want to write */
   list[0] = io_make_output_field_convert_bpart(
@@ -615,6 +615,53 @@ INLINE static void black_holes_write_particles(const struct bpart *bparts,
       "rate, before the max_eddington_fraction cap and before accretion-"
       "efficiency suppression. This is the quantity that governs the LRD "
       "confined-feedback transition.");
+
+  list[66] = io_make_output_field(
+      "LRDNumberOfEpisodes", INT, 1, UNIT_CONV_NO_UNITS, 0.f, bparts,
+      lrd_number_of_episodes,
+      "Number of times the black hole has entered the LRD (Little Red Dot) "
+      "confined-feedback phase (for merged BHs: the larger of the two).");
+
+  list[67] = io_make_physical_output_field(
+      "LRDTotalTimes", FLOAT, 1, UNIT_CONV_TIME, 0.f, bparts, lrd_total_time,
+      /*can convert to comoving=*/0,
+      "Total time the black hole has spent in the LRD confined-feedback "
+      "phase, all episodes (for merged BHs: the larger of the two).");
+
+  list[68] = io_make_output_field(
+      "LRDLastEntryScaleFactors", FLOAT, 1, UNIT_CONV_NO_UNITS, 0.f, bparts,
+      lrd_last_entry_scale_factor,
+      "Scale factor (time in non-cosmological runs) at which the black hole "
+      "last entered the LRD phase; -1 if never.");
+
+  list[69] = io_make_output_field(
+      "LRDLastExitScaleFactors", FLOAT, 1, UNIT_CONV_NO_UNITS, 0.f, bparts,
+      lrd_last_exit_scale_factor,
+      "Scale factor (time in non-cosmological runs) at which the black hole "
+      "last left the LRD phase; -1 if never.");
+
+  list[70] = io_make_output_field(
+      "LRDSpinsAtEntry", FLOAT, 1, UNIT_CONV_NO_UNITS, 0.f, bparts,
+      lrd_spin_at_entry,
+      "Dimensionless spin of the black hole at its last LRD entry.");
+
+  list[71] = io_make_output_field(
+      "LRDSpinsAtExit", FLOAT, 1, UNIT_CONV_NO_UNITS, 0.f, bparts,
+      lrd_spin_at_exit,
+      "Dimensionless spin of the black hole at its last LRD exit.");
+
+  list[72] = io_make_physical_output_field(
+      "LRDConfinedEnergies", FLOAT, 1, UNIT_CONV_ENERGY, 0.f, bparts,
+      lrd_confined_energy, /*can convert to comoving=*/0,
+      "Cumulative feedback energy (thermal + wind + jet, as it would have "
+      "been added to the reservoirs) confined during the LRD phase.");
+
+  list[73] = io_make_output_field(
+      "GasLimitedEddingtonFractions", FLOAT, 1, UNIT_CONV_NO_UNITS, 0.f,
+      bparts, eddington_fraction_gas_limited,
+      "Gas-limited accretion rate M_avail / t_ff (kernel gas minus "
+      "max(0, M_sub - M_dyn), over the kernel free-fall time) in units of the "
+      "Eddington rate. Only computed with lrd_gas_limited; 0 otherwise.");
 
 #ifdef DEBUG_INTERACTIONS_BLACK_HOLES
 
