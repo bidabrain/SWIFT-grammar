@@ -6,7 +6,10 @@
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
-> **接着做从这里开始（2026-12-04）**
+> **接着做从这里开始（2026-12-04，晚）**
+> 0. 退出机制已实现（commit `54b2ff968`，只在 `use_lrd_confinement: 1` 时起作用；设计见 `LRD_confined_feedback.md` §8）。检查 run `/gpfs/dbi224/LRD/LRD_E1_check`（T3 设置 + E1，f_out=0.5，跑到 z=4，4 节点）已提交为 job 1612966：先看 BH 是否进入并退出 LRD、有无 NaN、时间步是否被卡住、退出时的 M_BH（预期 1e7–1e8）。新 bpart 结构读不了旧 restart。E2 未做（需要包层尺度的束缚能）；B1 暂不做（会影响不开 LRD 的 run）。
+>
+> **接着做从这里开始（2026-12-04，早）**
 > 1. 对照组 `LRD_boost_noLRD`（T4，job 1333446）已于 2026-11-26 正常跑到 z=0。**结论：失控只来自 gate 关掉反馈；只开 boost 时吸积自我调节，但会过度 quench。** 详见 §3 第 6–8 条，以及组会报告 `/gpfs/dbi224/group_meeting/LRD/2026-12-04/report.html`。
 > 2. 下一步：实现退出机制（§5 第 1 条），然后用 4 个节点重跑 `LRD_base_boost`。
 > 3. 同时要处理过度 quench（§5 第 3 条）：boost 只在高红移或只在 LRD 阶段起作用，或者降低 α，然后和 base 比较 z=0 的 GSMF。
@@ -44,6 +47,7 @@
 | 2026-11-23 | 建对照组 `LRD_boost_noLRD`，提交 job 1333446 | 和 `LRD_base_boost` 只差 `use_lrd_confinement: 0`；目的：区分"boost 本身会失控"和"只有关掉反馈的 LRD 会失控"。能量估算预期能自我调节（反馈约每 0.2 Myr 触发一次，能量比邻居束缚能高约 4 个数量级），待验证 | `LRD_runs_settings.txt` |
 | 2026-11-26 | `LRD_boost_noLRD`（T4）正常跑到 z=0（183052 步，1 节点 40.1 h，无 NaN） | **自我调节得到验证**：f_Edd,raw 最大约 1–2，从未接近上限 100；最重的 BH 并没有变重；**过度 quench**：z=0 的 M\* 是 base 的 0.23 倍，jet 能量是 base 的 3.3 倍 | §3 第 6–8 条 |
 | 2026-12-04 | 组会报告：思路、计划、T1–T4 结果，6 张图 | 报告和可复现的脚本 | `/gpfs/dbi224/group_meeting/LRD/2026-12-04/` |
+| 2026-12-04 | 实现退出机制（commit `54b2ff968`） | hysteresis、E0（时长/质量/段数上限）、E1（吸积受 M_avail/t_ff 约束）、LRD 期间按质量增长限制时间步、8 个新输出；全部只在开 LRD 时生效。提交 `LRD_E1_check`（job 1612966） | `LRD_confined_feedback.md` §8 |
 
 ---
 
@@ -76,7 +80,7 @@
 
 ## 5. 待办（按优先级）
 
-- [ ] **加退出机制（必须）。** 首选：subgrid 吸积受可用气体约束。邻居都被 nibble 到下限、M_sub ≥ M_dyn 时，吸积率随之降低，f_Edd,raw 掉回阈值以下，BH 自动退出 LRD 并恢复反馈。这对应 Dominik 说的"气体耗尽"。备选或补充：LRD 期间把能量存进单独的 reservoir，超过包层束缚能时一次性释放并退出（"能量延迟释放"，同时回答了 `LRD_confined_feedback.md` §6 里"confinement = lost vs delayed?"的问题）。
+- [x] **加退出机制（必须）**：E0、E1 已实现（2026-12-04），E2 未做；待 `LRD_E1_check` 验证。 首选：subgrid 吸积受可用气体约束。邻居都被 nibble 到下限、M_sub ≥ M_dyn 时，吸积率随之降低，f_Edd,raw 掉回阈值以下，BH 自动退出 LRD 并恢复反馈。这对应 Dominik 说的"气体耗尽"。备选或补充：LRD 期间把能量存进单独的 reservoir，超过包层束缚能时一次性释放并退出（"能量延迟释放"，同时回答了 `LRD_confined_feedback.md` §6 里"confinement = lost vs delayed?"的问题）。
 - [x] **跑对照组：均匀 ×30、上限 100、gate 关**（`LRD_boost_noLRD`，job 1333446）。2026-11-26 跑完到 z=0，结论见 §3 第 6–8 条。
 - [ ] **处理过度 quench**：boost 只在 z>z_c、只对 M_BH≪m_gas 或只在 LRD 阶段起作用，或者降低 α（如 10）；和 base 比较 z=0 的 GSMF。
 - [ ] 查清 T4 在 z=0 的 BH 数为什么比 base 多（23810 对 18518）。
