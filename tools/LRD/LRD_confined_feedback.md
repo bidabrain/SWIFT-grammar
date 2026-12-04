@@ -175,13 +175,19 @@ that there is no exit.
 Caveat for E0 by duration: at the cap of 100 the e-folding time is ~0.4 Myr (T3), so t_LRD = 10 or 30 Myr
 means 25–75 e-folds. A duration exit alone does not prevent runaway; use it with the mass limit or with E1.
 
-E2 (energy-budget release) not implemented yet. `LRDConfinedEnergies` records the energy it would use. Problem
-to solve first: with the kernel binding energy (G M_k² / r_k ~ 1e55 erg) the confined energy exceeds E_bind after
-~100 Msun of accretion, i.e. immediately; an envelope-scale (pc) binding energy is needed (question for Dominik).
+E2 (commit `7f715602c`, `lrd_energy_release: 1`): during an episode the energy that would have entered the
+reservoirs (ε_f ε_r + ε_w + ε_f,jet ε_j)·Δm c² is added to one budget `lrd_episode_energy`. Exit when it exceeds
+`lrd_binding_energy_efficiency` × M_sub c². On any exit, `lrd_release_fraction` × budget is added back and split
+the model's own way, with the efficiencies of the exit step: thermal share (ε_f ε_r + ε_w)/(ε_f ε_r + ε_w + ε_f,jet ε_j),
+rest to the jet reservoir (`lrd_release_channel: Model`); or all thermal (`Thermal`). Existing injection rules then
+apply: thermal share injected in one step (burst), jet share at ≤ 2 N_jet kicks per step (gradual). Merger: a
+pending budget of the swallowed BH joins the episode of the survivor if it is in the phase, else is released (E2) or lost.
+Caveat: E_bind ∝ M_sub c² makes the energy exit a per-episode growth factor 1 + ε_b/ε_c (ε_c ≈ 0.15 in T4); the
+kernel-scale E_bind (~1e55 erg) would end episodes after ~100 Msun. Envelope-scale E_bind: question for Dominik.
 
 New outputs: `LRDNumberOfEpisodes`, `LRDTotalTimes`, `LRDLastEntryScaleFactors`, `LRDLastExitScaleFactors`
 (−1 = never), `LRDSpinsAtEntry`, `LRDSpinsAtExit`, `LRDConfinedEnergies`, `GasLimitedEddingtonFractions`
-(`num_fields` 66 → 74). Mergers: confined energy summed; total time and episode count = max; episode state from
+plus `LRDEpisodeConfinedEnergies`, `LRDReleasedEnergies` (`num_fields` 66 → 76). Mergers: confined energy summed; total time and episode count = max; episode state from
 the surviving BH.
 
 Not done here on purpose (would change runs without LRD): boost scope B1/B2, double-precision M² in
