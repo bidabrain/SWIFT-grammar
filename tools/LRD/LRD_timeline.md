@@ -1,0 +1,118 @@
+# LRD 项目时间线与现状
+
+最后更新：2026-12-04
+代码：`~/opt/SWIFT-LRD-dev`，branch `lrd_dev`（remote `origin/lrd_dev`），模型 `SPIN_JET_EAGLE-XL`。从 2026-12-04 起，LRD 开发都在这里进行；`~/opt/SWIFT-LRD`（branch `LRD`）保持不动，留给标定等其他项目使用
+测试目录：`grammar:/gpfs/dbi224/LRD/`
+
+本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
+
+> **接着做从这里开始（2026-12-04）**
+> 1. 对照组 `LRD_boost_noLRD`（T4，job 1333446）已于 2026-11-26 正常跑到 z=0。**结论：失控只来自 gate 关掉反馈；只开 boost 时吸积自我调节，但会过度 quench。** 详见 §3 第 6–8 条，以及组会报告 `/gpfs/dbi224/group_meeting/LRD/2026-12-04/report.html`。
+> 2. 下一步：实现退出机制（§5 第 1 条），然后用 4 个节点重跑 `LRD_base_boost`。
+> 3. 同时要处理过度 quench（§5 第 3 条）：boost 只在高红移或只在 LRD 阶段起作用，或者降低 α，然后和 base 比较 z=0 的 GSMF。
+> 4. 科学计划和路线图：`/gpfs/dbi224/group_meeting/LRD/2026-12-04_science_plan/report.html`；文献调研：`tools/LRD/reports/`。
+> 5. 带数据重新画所有图：`/gpfs/dbi224/group_meeting/LRD/2026-12-04/scripts/run_all.sh`。
+
+---
+
+## 1. 目标（一句话）
+
+在 SPIN_JET 黑洞模型里加入 LRD（Little Red Dot）阶段：吸积率超过临界值时，AGN 反馈被气体包层困住（不耦合到星系尺度气体），检验它能否让 BH 在高红移快速成长，并改变 AGN 能量何时进入 CGM。物理背景和合作者讨论见 `LRD_confined_feedback.md` §1、§7。
+
+---
+
+## 2. 时间线
+
+| 日期 | 事件 | 结论 / 产出 | 细节 |
+|---|---|---|---|
+| 2026-08-27 | Dominik Schleicher 第一封回信 | 思路可行；boost 是最不确定、最 ad hoc 的部分；建议用**单一临界吸积率**（例如 100× Eddington）作为 LRD 判据，柱密度判据可在后处理里检验 | 邮件 |
+| 2026-08-28 | Dominik 第二封回信 | 建议先跑标准 EAGLE 测试做标定；类比 2013 年超大质量恒星冷包层的模拟（ADS: 2013MNRAS.436.2989L）；**强吸积阶段的时长应由气体耗尽（BH 吸积 + 恒星形成）决定** | 邮件 |
+| 2026-09-07 | 实现 LRD gate（commit `69c7d370e`） | 判据：未截断的 f_Edd,raw > `lrd_confinement_eddington_fraction`，每步重新判定；LRD 期间不往 energy/jet reservoir 里存能量；新增输出 `UnsuppressedEddingtonFractions`、`LRDConfinedFlags`、`LRDConfinedMasses` | `LRD_confined_feedback.md` |
+| 2026-09-07 起 | 启动 `LRD_base`、`LRD_base_free`（都不开 boost、不开 gate） | 两组都跑到 z=0 | `/gpfs/dbi224/LRD/LRD_runs_settings.txt` |
+| 2026-09-08 – 09-11 | 修复多处数据竞争（hydro.sort、stars.sort、limiter） | patch 文件放在 `tools/LRD/` | commits `3bb0aad82`、`2bc32d468`、`5091f387b` |
+| 2026-09-14 | 分析 baseline | **没有 boost 时，f_Edd,raw 在任何红移都 < 1**（峰值 0.86，z=6.8）：gate 永远不会触发，Eddington 上限也从不起作用 | `baseline_accretion_findings.md` |
+| 2026-09-15 | `LRD_base_boost` 第一次运行（job 637054，当时参数 α=1、β=2、上限 1） | sacct 显示 COMPLETED；输出后来被 11 月的运行覆盖 | 旧 `run_param_diff.txt`（已过时） |
+| 2026-09-16 | 比较 EAGLE-XL 和 FLAMINGO 编译目标 | 选 `SPIN_JET_EAGLE-XL` | `eagle_vs_flamingo.md` |
+| 2026-09-29 – 10-21 | （支线）thermal+kinetic 双通道 SN 反馈、COLIBRE ΔT 选项 | 与 LRD 无直接关系 | commits `71a7b554f` … `78462b39f` |
+| Dominik 第三封回信（日期未记录） | EAGLE 是按亚 Eddington、反馈调节标定的；可以加大 boost，**最好依赖密度**；要能真正到 ~10× Eddington；高柱密度和吸积率相关性很好，可以简化成一个参数；**主要任务是重新标定吸积率** | 邮件 |
+| 2026-11-10 | 修正后处理脚本的单位 bug（commit `747c20259`），新增 `predict_boosted_eddington.py`、`ignition_fraction.py` | `figs_design/`：依赖密度的 boost（β=2–3.5，n_H*=0.1）几乎不改变分布。`figs_boost_forecast/` 是单位修正**之前**生成的，**不可信** | `figs_design/`、脚本 |
+| 2026-11-10 | 决定点火器：均匀 boost α=30（β=0）、gate 阈值 1.0、上限 100 | 依据：均匀 ×30 让约 0.2–2% 的 BH 在某一时刻越过阈值 1，和 LRD 的 duty cycle 同一量级 | 本文件 §3 |
+| 2026-11-12 – 11-19 | `LRD_base_boost` 用新参数从 IC 重跑（jobs 1284492、1295163、1302584、1318937、1323607、1325598） | 前三个启动失败或被取消（prterun 找不到可执行文件）；后三个**都在 a≈0.0719（z≈12.9）、约 8.8 h 时崩溃**："tried to evolve spin with zero subgrid mass"，每次都是同一个 BH（id 31264365） | `crash_nan_subgrid_mass.md` §1–4 |
+| 2026-11-20 | 加入 NaN/inf 诊断（commit `ddfb3a48f`），从 restart 续跑（job 1328342） | **根因：LRD gate 只进不出。** 关掉反馈后 BH 以 100× Eddington 指数增长，18 Myr 长到 1.8e29 Msun，`M_sub²` 在 float32 下溢出成 inf，再变成 NaN | `crash_nan_subgrid_mass.md` §7 |
+| 2026-11-20 | 新脚本 `plot_accretion_history.py`，生成三组对比图；写设置记录 | `accretion_vs_z.png/.txt`、`LRD_runs_settings.txt` | commit `a75af51fc` |
+| 2026-11-20 | 新脚本 `plot_boost_beta_ineffective.py` | `boost_beta_ineffective.png`（caption 在图里，另存为 `_caption.txt`）：**依赖密度的 boost 在这个分辨率下不起作用**，可以拿给 Dominik 解释为什么改用均匀 α | 本文件 §3 |
+| 2026-11-23 | 建对照组 `LRD_boost_noLRD`，提交 job 1333446 | 和 `LRD_base_boost` 只差 `use_lrd_confinement: 0`；目的：区分"boost 本身会失控"和"只有关掉反馈的 LRD 会失控"。能量估算预期能自我调节（反馈约每 0.2 Myr 触发一次，能量比邻居束缚能高约 4 个数量级），待验证 | `LRD_runs_settings.txt` |
+| 2026-11-26 | `LRD_boost_noLRD`（T4）正常跑到 z=0（183052 步，1 节点 40.1 h，无 NaN） | **自我调节得到验证**：f_Edd,raw 最大约 1–2，从未接近上限 100；最重的 BH 并没有变重；**过度 quench**：z=0 的 M\* 是 base 的 0.23 倍，jet 能量是 base 的 3.3 倍 | §3 第 6–8 条 |
+| 2026-12-04 | 组会报告：思路、计划、T1–T4 结果，6 张图 | 报告和可复现的脚本 | `/gpfs/dbi224/group_meeting/LRD/2026-12-04/` |
+
+---
+
+## 3. 目前确定的结论
+
+1. **没有 boost 就没有超 Eddington。** baseline 中 f_Edd,raw 的峰值是 0.86（base）和 0.98（free），从未超过 1。到 z=0，97% 的 BH 一生中从没超过 0.1 Eddington，一直停在 1e5 Msun 的种子质量。原因是分辨率：气体粒子约 8.8e6 Msun，比种子大近两个数量级，Krumholz 吸积率 ∝ M² 又让小种子几乎吃不到东西。
+2. **依赖密度的 boost 无效。** BH 处的 n_H（47 个邻居的核平均，kpc 尺度）只有 1e-4 到 1e-2 cm⁻³。在 4≤z≤10，只有 0.31% 的 BH 超过 n_H*=0.1，所以 β 取 1 到 3 时，越过 gate 的比例只有 0.01–0.04%。均匀 ×30 给出 0.61%。β 的效果要到 z<3 气体变密之后才出现，已经错过了 LRD 的时代（图：`boost_beta_ineffective.png`）。
+3. **均匀 ×30 的点火量级合理。** 某一时刻越过阈值 1 的比例：z~5–10 时 0.2–1.7%，z<5 时约 0.2%。
+4. **gate 没有退出机制，这是当前设计的根本缺陷。** f_Edd,raw ∝ M_BH，而唯一能让它下降的反馈被 gate 关掉了，所以一旦进入 LRD 就永远不会退出。这和点火器怎么选无关：只要没有退出机制，任何阈值都会失控。
+5. **subgrid 质量不受气体守恒约束。** 崩溃时 BH 的 47 个邻居全部已被 nibble 到下限（8.8e6 Msun），M_dyn 停在 5e8 Msun，但 M_sub 照样增长，因为吸积率用的是 subgrid 密度，和粒子被吃掉多少无关。所以 Dominik 说的"气体耗尽 → 强吸积结束"在代码里不会发生。
+6. **只开 boost、不开 gate 时会自我调节（T4 已验证，2026-12-04）。** `LRD_boost_noLRD` 稳定跑到 z=0。f_Edd,raw 的最大值在 z≥2 时一直约为 1–2，post-cap f_Edd 全程最大 1.89（z=7.9），从未接近上限 100。在 4≤z<10，有 82/6386（1.3%）的 BH 至少在一个 snapshot 中超过 1；z<4 时只有 0.12%。瞬时比例在 6≲z≲9 和静态预测相差不到 2 倍；z<5 时实测更低，因为反馈变强、BH 周围的气体被吹稀。**所以 LRD_base_boost 的失控完全来自 gate 关掉反馈。**
+7. **均匀 ×30 不会让 BH 在早期长得更快。** 最重的 BH 并没有变重（z=6：7.0e5 对 9.6e5 Msun；z=0：6.8e8 对 1.4e9 Msun）。BH 吸积率密度在 z>6 是 base 的约 15 倍，3<z<6 约 7 倍，z<2 和 base 相同。但 ρ_BH 主要由种子贡献，只增加了约 1.5 倍（z≈2）。变化主要是更多 BH 离开种子质量（M>1e6 的数量，z=2：208 对 99；z=0：517 对 270）。要在早期快速长大，必须有一个反馈不耦合的阶段，也就是 LRD 阶段，而且这个阶段必须有出口。
+8. **全局 boost 会过度 quench。** M\*（z=0）是 base 的 0.23 倍（−0.64 dex），z=2 时是 0.46 倍；SFRD 在 1<z<3 是 base 的 0.29 倍，z<1 是 0.14 倍。jet 能量在 z=0 是 base 的 3.3 倍，z≳3 时 thermal 和 jet 都超过 3 倍。所以 boost 如果作用于所有 BH，就要针对 GSMF 重新标定反馈，或者把 boost 限制在高红移或 LRD 阶段。此外，反馈打开时 f_Edd,raw 很少超过 2，Dominik 建议的约 100 的阈值永远达不到。
+9. （未解释）T4 在 z=0 的 BH 数比 base 多（23810 对 18518）。可能是并合更少，也可能是达到 seeding 阈值的 halo 更多，待查。
+
+---
+
+## 4. 测试一览
+
+| 测试 | boost | 上限 | gate | 状态 |
+|---|---|---|---|---|
+| `LRD_base` | 关 | 1 | 关 | 跑完到 z=0 |
+| `LRD_base_free` | 关 | 9999 | 关 | 跑完到 z=0 |
+| `LRD_base_boost` | 均匀 α=30 | 100 | 开，阈值 1.0 | z≈12.9–13.2 崩溃（失控增长） |
+| `LRD_boost_noLRD` | 均匀 α=30 | 100 | 关 | 跑完到 z=0（job 1333446）：自我调节，但过度 quench |
+
+完整参数、代码版本和作业配置见 `/gpfs/dbi224/LRD/LRD_runs_settings.txt`。
+
+---
+
+## 5. 待办（按优先级）
+
+- [ ] **加退出机制（必须）。** 首选：subgrid 吸积受可用气体约束。邻居都被 nibble 到下限、M_sub ≥ M_dyn 时，吸积率随之降低，f_Edd,raw 掉回阈值以下，BH 自动退出 LRD 并恢复反馈。这对应 Dominik 说的"气体耗尽"。备选或补充：LRD 期间把能量存进单独的 reservoir，超过包层束缚能时一次性释放并退出（"能量延迟释放"，同时回答了 `LRD_confined_feedback.md` §6 里"confinement = lost vs delayed?"的问题）。
+- [x] **跑对照组：均匀 ×30、上限 100、gate 关**（`LRD_boost_noLRD`，job 1333446）。2026-11-26 跑完到 z=0，结论见 §3 第 6–8 条。
+- [ ] **处理过度 quench**：boost 只在 z>z_c、只对 M_BH≪m_gas 或只在 LRD 阶段起作用，或者降低 α（如 10）；和 base 比较 z=0 的 GSMF。
+- [ ] 查清 T4 在 z=0 的 BH 数为什么比 base 多（23810 对 18518）。
+- [ ] 加上退出机制后，用均匀 ×30、阈值 1 重跑 `LRD_base_boost`。重点看：gate 能不能触发、能不能退出、duty cycle、BH 质量函数（BHMF）、LRD 期间累计长出的质量（`LRDConfinedMasses`）、相邻 snapshot 之间 `LRDConfinedFlags` 是否频繁来回翻转。
+- [ ] 后处理加上**按单个 BH 历史的统计**：曾经越过阈值的 BH 比例，按质量分组（用 `LastHighEddingtonFractionScaleFactors` 或 `LRDConfinedMasses > 0`），替代只看 snapshot 的中位数和最大值。
+- [ ] 和 Dominik 沟通：阈值 1 和他建议的 ~100 的差别（反馈打开时 f_Edd,raw 只到约 2）；均匀 α 和他倾向的依赖密度形式的差别（附 `boost_beta_ineffective.png`）；T4 的自我调节和过度 quench（报告图 3、6）。
+- [ ] （性能）LRD 期间没有反馈，`black_holes_compute_timestep` 却仍按 dt_heat/dt_jet 限制时间步，导致 BH 被卡在最小时间步。
+- [ ] （健壮性）`black_holes.h` 中 `subgrid_mass < 0` 的保护拦不住 NaN；`black_hole_angular_momentum_magnitude()` 用 float 计算 M²，容易溢出。
+- [ ] 标注或删除过时的 `/gpfs/dbi224/LRD/run_param_diff.txt` 和 `figs_boost_forecast/`。
+
+---
+
+## 6. 文件索引
+
+**代码仓库** `tools/LRD/`
+
+| 文件 | 内容 |
+|---|---|
+| `LRD_timeline.md` | 本文件 |
+| `LRD_confined_feedback.md` | LRD gate 的实现说明、参数、TODO（2026-09-07） |
+| `baseline_accretion_findings.md` | baseline 中没有超 Eddington 的分析（2026-09-14） |
+| `eagle_vs_flamingo.md` | 编译目标的比较（2026-09-16） |
+| `crash_nan_subgrid_mass.md` | `LRD_base_boost` 崩溃的排查与根因（2026-11-20） |
+| `measure_bh_distributions.py` | Eddington 比、n_H、N_H 的分布（step C） |
+| `predict_boosted_eddington.py` | 依赖密度的 boost 后处理预测 |
+| `ignition_fraction.py` | 均匀 boost 的点火比例预测 |
+| `plot_accretion_history.py` | 多组测试的 Ṁ、f_Edd、f_Edd,raw、M_sub 对红移作图，并输出表格 |
+| `plot_boost_beta_ineffective.py` | "β 不起作用"的图和 caption |
+
+**测试目录** `/gpfs/dbi224/LRD/`
+
+| 文件 | 内容 |
+|---|---|
+| `LRD_runs_settings.txt` | 三组测试的设置差异（取代 `run_param_diff.txt`） |
+| `accretion_vs_z.png`、`accretion_vs_z.txt` | 吸积和红移的关系 |
+| `boost_beta_ineffective.png`、`boost_beta_ineffective_caption.txt` | β 不起作用的证据 |
+| `figs_design/` | 依赖密度的 boost 预测（单位修正之后，可信） |
+| `figs_boost_forecast/` | 同上，但在单位修正之前生成，**不可信** |
+| `figs_base/`、`figs_base_free/`、`figs_measure/` | baseline 分布图 |
