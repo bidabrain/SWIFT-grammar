@@ -103,6 +103,38 @@ __attribute__((always_inline)) INLINE static void black_holes_check_finite(
   black_holes_check_finite(bp, (double)(x), #x, __LINE__, dt)
 
 /**
+ * @brief E2: release confined LRD energy into the feedback reservoirs.
+ *
+ * Either all into the thermal reservoir, or split between the thermal and
+ * jet reservoirs in the same proportion as the model fills them at this
+ * moment (coupled radiative + wind vs. coupled jet efficiency). Only called
+ * when use_lrd_confinement and lrd_energy_release are on.
+ *
+ * @param bp The black hole (efficiencies must be up to date).
+ * @param props The properties of the black hole scheme.
+ * @param E The energy to release (already multiplied by f_rel).
+ */
+__attribute__((always_inline)) INLINE static void black_holes_lrd_release(
+    struct bpart *bp, const struct black_holes_props *props, const double E) {
+
+  if (E <= 0.) return;
+
+  double f_thermal = 1.;
+  if (!props->lrd_release_thermal_only) {
+    const double w_thermal =
+        props->epsilon_f * black_hole_radiative_efficiency(bp, props) +
+        black_hole_wind_efficiency(bp, props);
+    const double w_jet =
+        props->eps_f_jet * black_hole_jet_efficiency(bp, props);
+    if (w_thermal + w_jet > 0.) f_thermal = w_thermal / (w_thermal + w_jet);
+  }
+
+  bp->energy_reservoir += f_thermal * E;
+  bp->jet_reservoir += (1. - f_thermal) * E;
+  bp->lrd_released_energy += E;
+}
+
+/**
  * @brief Computes the time-step of a given black hole particle.
  *
  * @param bp Pointer to the s-particle data.
@@ -243,6 +275,8 @@ __attribute__((always_inline)) INLINE static void black_holes_first_init_bpart(
   bp->lrd_spin_at_entry = 0.f;
   bp->lrd_spin_at_exit = 0.f;
   bp->lrd_confined_energy = 0.f;
+  bp->lrd_episode_energy = 0.f;
+  bp->lrd_released_energy = 0.f;
   bp->eddington_fraction_gas_limited = 0.f;
   bp->jet_reservoir = 0.f;
   bp->total_jet_energy = 0.f;
@@ -734,6 +768,17 @@ __attribute__((always_inline)) INLINE static void black_holes_swallow_bpart(
    * for the total time and the number of episodes we keep the larger value,
    * so that the per-BH episode limit is not reached just by merging. */
   bpi->lrd_confined_energy += bpj->lrd_confined_energy;
+  bpi->lrd_released_energy += bpj->lrd_released_energy;
+
+  /* E2: pending energy of bpj's episode. Joins bpi's episode if bpi is in the
+   * phase; otherwise it is released now (E2) or lost. */
+  if (props->use_lrd_confinement && bpj->lrd_episode_energy > 0.f) {
+    if (bpi->in_lrd_phase)
+      bpi->lrd_episode_energy += bpj->lrd_episode_energy;
+    else if (props->lrd_energy_release)
+      black_holes_lrd_release(
+          bpi, props, props->lrd_release_fraction * bpj->lrd_episode_energy);
+  }
   bpi->lrd_total_time = max(bpi->lrd_total_time, bpj->lrd_total_time);
   bpi->lrd_number_of_episodes =
       max(bpi->lrd_number_of_episodes, bpj->lrd_number_of_episodes);
@@ -991,10 +1036,14 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
    *    lrd_min_episode_duration (hysteresis);
    *  - E0: episode older than lrd_max_episode_duration;
    *  - E0: subgrid mass above lrd_max_subgrid_mass;
+   *  - E2: confined energy of the episode above
+   *    lrd_binding_energy_efficiency x M_sub c^2 (on any exit, E2 releases
+   *    lrd_release_fraction of that energy into the reservoirs, see below);
    * where f_ctrl is the raw Eddington ratio, or with E1 (lrd_gas_limited) the
    * smaller of the raw ratio and the gas-limited rate M_avail / t_ff (in
    * Eddington units). With the default parameters this reduces to the
    * original gate (in the phase iff f_raw > lrd_eddington_fraction). */
+  int lrd_just_exited = 0;
   if (props->use_lrd_confinement) {
 
     double f_ctrl = eddington_fraction_unsuppressed;
@@ -1035,6 +1084,7 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
         bp->lrd_episode_time = 0.f;
         bp->lrd_last_entry_scale_factor = now;
         bp->lrd_spin_at_entry = bp->spin;
+        bp->lrd_episode_energy = 0.f;
       }
     } else {
       const int exit_by_rate =
@@ -1045,7 +1095,12 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
           bp->lrd_episode_time >= props->lrd_max_episode_duration;
       const int exit_by_mass = props->lrd_max_subgrid_mass > 0.f &&
                                bp->subgrid_mass >= props->lrd_max_subgrid_mass;
-      if (exit_by_rate || exit_by_duration || exit_by_mass) {
+      const int exit_by_energy =
+          props->lrd_binding_energy_efficiency > 0.f &&
+          bp->lrd_episode_energy > props->lrd_binding_energy_efficiency *
+                                       bp->subgrid_mass * c * c;
+      if (exit_by_rate || exit_by_duration || exit_by_mass || exit_by_energy) {
+        lrd_just_exited = 1;
         bp->in_lrd_phase = 0;
         bp->lrd_last_exit_scale_factor = now;
         bp->lrd_spin_at_exit = bp->spin;
@@ -1261,13 +1316,22 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
         delta_m_0 * c * c *
         (props->epsilon_f * black_hole_radiative_efficiency(bp, props) +
          black_hole_wind_efficiency(bp, props));
+
+    /* E2: the BH left the LRD phase at this step. Release a fraction of the
+     * episode's confined energy, split with the efficiencies of this step. */
+    if (lrd_just_exited && props->lrd_energy_release)
+      black_holes_lrd_release(
+          bp, props, props->lrd_release_fraction * bp->lrd_episode_energy);
+    if (lrd_just_exited) bp->lrd_episode_energy = 0.f;
   } else {
     /* Record what was confined (lost vs delayed, see LRD notes) */
-    bp->lrd_confined_energy +=
+    const double E_confined =
         delta_m_0 * c * c *
         (props->eps_f_jet * black_hole_jet_efficiency(bp, props) +
          props->epsilon_f * black_hole_radiative_efficiency(bp, props) +
          black_hole_wind_efficiency(bp, props));
+    bp->lrd_confined_energy += E_confined;
+    bp->lrd_episode_energy += E_confined;
   }
 
   /* Update the masses */
@@ -1907,6 +1971,8 @@ INLINE static void black_holes_create_from_gas(
   bp->lrd_spin_at_entry = 0.f;
   bp->lrd_spin_at_exit = 0.f;
   bp->lrd_confined_energy = 0.f;
+  bp->lrd_episode_energy = 0.f;
+  bp->lrd_released_energy = 0.f;
   bp->eddington_fraction_gas_limited = 0.f;
   bp->jet_reservoir = 0.f;
   bp->total_jet_energy = 0.f;

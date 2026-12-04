@@ -253,6 +253,12 @@ struct bpart {
    * reservoirs but was confined in the LRD phase */
   float lrd_confined_energy;
 
+  /*! E2: confined energy of the current episode (reset at entry) */
+  float lrd_episode_energy;
+
+  /*! E2: cumulative confined energy released into the reservoirs */
+  float lrd_released_energy;
+
   /*! Gas-limited accretion rate M_avail / t_ff in Eddington units (E1) */
   float eddington_fraction_gas_limited;
 

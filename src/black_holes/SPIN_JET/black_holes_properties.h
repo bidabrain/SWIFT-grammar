@@ -171,6 +171,22 @@ struct black_holes_props {
    * the LRD phase (replaces the dt_heat / dt_jet limits in that phase) */
   float lrd_max_mass_growth_per_step;
 
+  /*! E2: release the confined energy when the BH leaves the LRD phase */
+  int lrd_energy_release;
+
+  /*! E2: fraction of the episode's confined energy released at exit
+   * (0 = lost, 1 = fully delayed) */
+  float lrd_release_fraction;
+
+  /*! E2: release all of it in the thermal channel (1), or split it between
+   * the thermal and jet channels with the model's own efficiencies at the
+   * moment of release (0) */
+  int lrd_release_thermal_only;
+
+  /*! E2: exit when the episode's confined energy exceeds
+   * lrd_binding_energy_efficiency x M_sub c^2 (0 = no energy exit) */
+  float lrd_binding_energy_efficiency;
+
   /*! Switch for the Booth, Schaye 2009 model */
   int with_boost_factor;
 
@@ -625,6 +641,35 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
     bp->lrd_max_mass_growth_per_step = parser_get_opt_param_float(
         params, "SPINJETAGN:lrd_max_mass_growth_per_step", 0.1f);
 
+    bp->lrd_energy_release =
+        parser_get_opt_param_int(params, "SPINJETAGN:lrd_energy_release", 0);
+    bp->lrd_release_fraction = 0.f;
+    bp->lrd_release_thermal_only = 0;
+    bp->lrd_binding_energy_efficiency = 0.f;
+    if (bp->lrd_energy_release) {
+      bp->lrd_release_fraction = parser_get_param_float(
+          params, "SPINJETAGN:lrd_release_fraction");
+      if (bp->lrd_release_fraction < 0.f || bp->lrd_release_fraction > 1.f)
+        error("SPINJETAGN:lrd_release_fraction must be in [0, 1] (got %g).",
+              bp->lrd_release_fraction);
+      char channel[PARSER_MAX_LINE_SIZE];
+      parser_get_opt_param_string(params, "SPINJETAGN:lrd_release_channel",
+                                  channel, "Model");
+      if (strcmp(channel, "Model") == 0)
+        bp->lrd_release_thermal_only = 0;
+      else if (strcmp(channel, "Thermal") == 0)
+        bp->lrd_release_thermal_only = 1;
+      else
+        error(
+            "SPINJETAGN:lrd_release_channel must be 'Model' or 'Thermal' "
+            "(got '%s').",
+            channel);
+      bp->lrd_binding_energy_efficiency = parser_get_param_float(
+          params, "SPINJETAGN:lrd_binding_energy_efficiency");
+      if (bp->lrd_binding_energy_efficiency < 0.f)
+        error("SPINJETAGN:lrd_binding_energy_efficiency must be >= 0.");
+    }
+
     if (bp->lrd_min_episode_duration < 0.f ||
         bp->lrd_max_episode_duration < 0.f || bp->lrd_max_subgrid_mass < 0.f ||
         bp->lrd_max_number_of_episodes < 0 ||
@@ -632,11 +677,13 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
       error("Invalid (negative) SPINJETAGN:lrd_* exit parameter.");
 
     if (!bp->lrd_gas_limited && bp->lrd_max_episode_duration == 0.f &&
-        bp->lrd_max_subgrid_mass == 0.f)
+        bp->lrd_max_subgrid_mass == 0.f &&
+        bp->lrd_binding_energy_efficiency == 0.f)
       warning(
           "LRD confinement is on without an exit mechanism (lrd_gas_limited, "
           "lrd_max_episode_duration_Myr and "
-          "lrd_max_subgrid_mass_in_seed_masses all off). A BH in the phase "
+          "lrd_max_subgrid_mass_in_seed_masses and "
+          "lrd_binding_energy_efficiency all off). A BH in the phase "
           "can grow without bound (see tools/LRD/crash_nan_subgrid_mass.md).");
   } else {
     bp->lrd_exit_eddington_fraction = 1.e30f;
@@ -646,6 +693,10 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
     bp->lrd_max_number_of_episodes = 0;
     bp->lrd_gas_limited = 0;
     bp->lrd_max_mass_growth_per_step = 0.1f;
+    bp->lrd_energy_release = 0;
+    bp->lrd_release_fraction = 0.f;
+    bp->lrd_release_thermal_only = 0;
+    bp->lrd_binding_energy_efficiency = 0.f;
   }
 
   /*  Booth Schaye (2009) Parameters */

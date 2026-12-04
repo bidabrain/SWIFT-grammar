@@ -882,6 +882,10 @@ SPINJETAGN:
   lrd_max_number_of_episodes:         0          # (Optional) E0: maximum number of LRD episodes per BH. 0 (default) = unlimited.
   lrd_gas_limited:                    0          # (Optional) E1 exit [1] or not [0, default]: in the LRD phase, limit accretion to M_avail / t_ff of the kernel gas and use this rate in the entry/exit criterion.
   lrd_max_mass_growth_per_step:       0.1        # (Optional) Maximum fractional subgrid-mass growth per BH time-step in the LRD phase (replaces the feedback time-step limits there). Default 0.1.
+  lrd_energy_release:                 0          # (Optional) E2 [1] or not [0, default]: when a BH leaves the LRD phase, release a fraction of the episode's confined feedback energy into the reservoirs.
+  lrd_release_fraction:               1.         # E2: fraction of the confined energy released (0 = lost, 1 = delayed). Required if lrd_energy_release is 1.
+  lrd_release_channel:                Model      # (Optional) E2: 'Model' (default) splits the released energy between the thermal and jet reservoirs with the model's own efficiencies at the moment of release; 'Thermal' puts it all in the thermal reservoir.
+  lrd_binding_energy_efficiency:      0.1        # E2 exit: leave the phase when the episode's confined energy exceeds this x M_sub c^2 (0 = no energy exit). Required if lrd_energy_release is 1.
   use_nibbling:                       1          # Continuously transfer small amounts of mass from all gas neighbours to a black hole [1] or stochastically swallow whole gas particles [0]?
   min_gas_mass_for_nibbling_Msun:     9e5        # Minimum mass for a gas particle to be nibbled from [M_Sun]. Only used if use_nibbling is 1.
   coupling_efficiency:                0.15       # Fraction of the radiated energy that couples to the gas in feedback events.

@@ -189,7 +189,7 @@ INLINE static void black_holes_write_particles(const struct bpart *bparts,
                                                const int with_cosmology) {
 
   /* Say how much we want to write */
-  *num_fields = 74;
+  *num_fields = 76;
 
   /* List what we want to write */
   list[0] = io_make_output_field_convert_bpart(
@@ -662,6 +662,18 @@ INLINE static void black_holes_write_particles(const struct bpart *bparts,
       "Gas-limited accretion rate M_avail / t_ff (kernel gas minus "
       "max(0, M_sub - M_dyn), over the kernel free-fall time) in units of the "
       "Eddington rate. Only computed with lrd_gas_limited; 0 otherwise.");
+
+  list[74] = io_make_physical_output_field(
+      "LRDEpisodeConfinedEnergies", FLOAT, 1, UNIT_CONV_ENERGY, 0.f, bparts,
+      lrd_episode_energy, /*can convert to comoving=*/0,
+      "Feedback energy confined in the current LRD episode, not yet released "
+      "(reset at entry and at exit).");
+
+  list[75] = io_make_physical_output_field(
+      "LRDReleasedEnergies", FLOAT, 1, UNIT_CONV_ENERGY, 0.f, bparts,
+      lrd_released_energy, /*can convert to comoving=*/0,
+      "Cumulative confined LRD energy released into the feedback reservoirs "
+      "at the end of LRD episodes (E2, lrd_energy_release).");
 
 #ifdef DEBUG_INTERACTIONS_BLACK_HOLES
 
