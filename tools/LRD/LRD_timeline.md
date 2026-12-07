@@ -7,7 +7,7 @@
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
 > **接着做从这里开始（2026-12-04，晚）**
-> 0. 退出机制已实现（commit `54b2ff968`，只在 `use_lrd_confinement: 1` 时起作用；设计见 `LRD_confined_feedback.md` §8）。检查 run `/gpfs/dbi224/LRD/LRD_E1_check`（T3 设置 + E1，f_out=0.5，跑到 z=4，4 节点）已提交为 job 1612966；对照 `/gpfs/dbi224/LRD/LRD_E0_check`（T3 + E0：质量上限 10×M_seed、每段最长 10 Myr，E1 关，其余相同）为 job 1612973。两个都要检查：先看 BH 是否进入并退出 LRD、有无 NaN、时间步是否被卡住、退出时的 M_BH（预期 1e7–1e8）。新 bpart 结构读不了旧 restart。E2 已实现（commit `7f715602c`：被困能量记成一笔总预算，退出时按退出时刻模型自身的效率分给 thermal / jet；E_bind 暂用 ε_b·M_sub c²），检查 run `/gpfs/dbi224/LRD/LRD_E2_check`（ε_b=0.15，f_rel=1）为 job 1613160；计划书已更新（Implementation status 一节）；B1 暂不做（会影响不开 LRD 的 run）。
+> 0. 退出机制已实现（commit `54b2ff968`，只在 `use_lrd_confinement: 1` 时起作用；设计见 `LRD_confined_feedback.md` §8）。检查 run `/gpfs/dbi224/LRD/LRD_E1_check`（T3 设置 + E1，f_out=0.5，跑到 z=4，4 节点）已提交为 job 1612966（2026-12-04 启动即失败：run 目录缺 yieldtables/、photometry/ 和冷却表；补齐后 2026-12-07 重新提交为 E0 1666938、E1 1666939、E2 1666940）；对照 `/gpfs/dbi224/LRD/LRD_E0_check`（T3 + E0：质量上限 10×M_seed、每段最长 10 Myr，E1 关，其余相同）为 job 1612973。两个都要检查：先看 BH 是否进入并退出 LRD、有无 NaN、时间步是否被卡住、退出时的 M_BH（预期 1e7–1e8）。新 bpart 结构读不了旧 restart。E2 已实现（commit `7f715602c`：被困能量记成一笔总预算，退出时按退出时刻模型自身的效率分给 thermal / jet；E_bind 暂用 ε_b·M_sub c²），检查 run `/gpfs/dbi224/LRD/LRD_E2_check`（ε_b=0.15，f_rel=1）为 job 1613160；计划书已更新（Implementation status 一节）；B1 暂不做（会影响不开 LRD 的 run）。
 >
 > **接着做从这里开始（2026-12-04，早）**
 > 1. 对照组 `LRD_boost_noLRD`（T4，job 1333446）已于 2026-11-26 正常跑到 z=0。**结论：失控只来自 gate 关掉反馈；只开 boost 时吸积自我调节，但会过度 quench。** 详见 §3 第 6–8 条，以及组会报告 `/gpfs/dbi224/group_meeting/LRD/2026-12-04/report.html`。
