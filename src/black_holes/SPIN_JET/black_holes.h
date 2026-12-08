@@ -1110,6 +1110,11 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
     if (bp->in_lrd_phase) {
       /* E1: in the phase, the BH cannot accrete faster than the gas supply */
       accr_rate = min(accr_rate, accr_rate_gas_limit);
+      /* Eddington cap of the phase (lrd_max_eddington_fraction, default
+       * f_Edd). The global cap below still applies, so a value above f_Edd
+       * has no effect. Entry/exit use the raw ratio, before both caps. */
+      accr_rate =
+          min(accr_rate, props->lrd_max_eddington_fraction * Eddington_rate);
       bp->lrd_episode_time += dt;
       bp->lrd_total_time += dt;
     }

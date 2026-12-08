@@ -192,3 +192,27 @@ the surviving BH.
 
 Not done here on purpose (would change runs without LRD): boost scope B1/B2, double-precision M² in
 `black_hole_angular_momentum_magnitude()`.
+
+### 8.1 Check results and phase-only Eddington cap (2026-12-08)
+
+Check runs (T3 setup, ICs → z=4): E0 (job 1666938) and E2 (1666940) stable, entries/exits work, no NaN;
+E1 (1666939) crashed at z=10.17. Details and figures: science plan `#checks` and `#exitdesign`.
+- E1 fails at this resolution: the kernel (γ_K h a ≈ 0.5 pkpc, ~3e8 Msun, ~10 % of the FOF gas, i.e. the whole
+  central galaxy) gives M_avail/t_ff ≈ 15–30 Msun/yr, ≫ Eddington for seeds; the 100× cap binds and BHs grow to
+  4–8e8 before the kernel is emptied. (The order-of-magnitude estimate above, t_ff ~ 400 Myr, was wrong for dense
+  centres: t_ff ≈ 11 Myr there.) Crash: dynamical mass < 0 in the nibbling branch (`black_holes.h`
+  "negative mass ... stopping"); probable cause ε_r+ε_j+ε_w ≈ 2 at high spin times a super-Eddington Ṁ on a
+  4e8 BH (not verified).
+- E2 with E_bind = ε_b M_sub c² is a doubling limit; not adopted. The release part (f_rel) is independent.
+- Considered and dropped (no feedback in the phase is a hard requirement): kernel temperature (in-phase BHs sit at
+  10^4.0–4.3 K, entropy floor; cannot be compared with a physical T_crit), subgrid reservoir f_res × M_kernel
+  (= E1 with a free factor), absolute Ṁ_crit (Schleicher+2013 0.14 Msun/yr) as entry/exit on the Bondi rate (no BH
+  reaches 0.03 Msun/yr in T4; Ṁ ∝ M² makes it absorbing), mass-dependent Eddington threshold (absorbing),
+  partial coupling f_c (feedback on: not an LRD).
+
+New parameter `lrd_max_eddington_fraction` (default `max_eddington_fraction`; read only with confinement on):
+in the phase Ṁ = min(Ṁ_raw, [E1 limit], lrd_max_eddington_fraction·Ṁ_Edd), then the global cap. Entry/exit still
+use the raw ratio. Idea: no feedback in the phase, but growth limited (Schleicher+2013: quasi-star accretion
+"only limited by the Eddington rate corresponding to the total mass"), so the environment can change on the
+e-folding time (~50 Myr/f) and the BH leaves via f_raw < f_out. Test runs `/gpfs/dbi224/LRD/LRD_cap{3,10,30}`:
+f_in 1, f_out 0.5, E0 time/episode limits off, E1/E2 off, safety mass limit 1000 M_seed = 1e8 Msun.

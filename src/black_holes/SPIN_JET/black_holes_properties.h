@@ -171,6 +171,10 @@ struct black_holes_props {
    * the LRD phase (replaces the dt_heat / dt_jet limits in that phase) */
   float lrd_max_mass_growth_per_step;
 
+  /*! Maximum accretion rate in units of the Eddington rate while in the LRD
+   * phase (replaces f_Edd there; default f_Edd, i.e. no change) */
+  float lrd_max_eddington_fraction;
+
   /*! E2: release the confined energy when the BH leaves the LRD phase */
   int lrd_energy_release;
 
@@ -640,6 +644,11 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
         parser_get_opt_param_int(params, "SPINJETAGN:lrd_gas_limited", 0);
     bp->lrd_max_mass_growth_per_step = parser_get_opt_param_float(
         params, "SPINJETAGN:lrd_max_mass_growth_per_step", 0.1f);
+    bp->lrd_max_eddington_fraction = parser_get_opt_param_float(
+        params, "SPINJETAGN:lrd_max_eddington_fraction", bp->f_Edd);
+    if (bp->lrd_max_eddington_fraction <= 0.f)
+      error("SPINJETAGN:lrd_max_eddington_fraction must be > 0 (got %g).",
+            bp->lrd_max_eddington_fraction);
 
     bp->lrd_energy_release =
         parser_get_opt_param_int(params, "SPINJETAGN:lrd_energy_release", 0);
@@ -693,6 +702,7 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
     bp->lrd_max_number_of_episodes = 0;
     bp->lrd_gas_limited = 0;
     bp->lrd_max_mass_growth_per_step = 0.1f;
+    bp->lrd_max_eddington_fraction = bp->f_Edd;
     bp->lrd_energy_release = 0;
     bp->lrd_release_fraction = 0.f;
     bp->lrd_release_thermal_only = 0;

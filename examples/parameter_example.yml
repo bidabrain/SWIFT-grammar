@@ -882,6 +882,7 @@ SPINJETAGN:
   lrd_max_number_of_episodes:         0          # (Optional) E0: maximum number of LRD episodes per BH. 0 (default) = unlimited.
   lrd_gas_limited:                    0          # (Optional) E1 exit [1] or not [0, default]: in the LRD phase, limit accretion to M_avail / t_ff of the kernel gas and use this rate in the entry/exit criterion.
   lrd_max_mass_growth_per_step:       0.1        # (Optional) Maximum fractional subgrid-mass growth per BH time-step in the LRD phase (replaces the feedback time-step limits there). Default 0.1.
+  lrd_max_eddington_fraction:         100.       # (Optional) Eddington cap of the accretion rate while in the LRD phase (the global max_eddington_fraction still applies on top). Entry/exit use the raw ratio before the caps. Default: max_eddington_fraction.
   lrd_energy_release:                 0          # (Optional) E2 [1] or not [0, default]: when a BH leaves the LRD phase, release a fraction of the episode's confined feedback energy into the reservoirs.
   lrd_release_fraction:               1.         # E2: fraction of the confined energy released (0 = lost, 1 = delayed). Required if lrd_energy_release is 1.
   lrd_release_channel:                Model      # (Optional) E2: 'Model' (default) splits the released energy between the thermal and jet reservoirs with the model's own efficiencies at the moment of release; 'Thermal' puts it all in the thermal reservoir.
