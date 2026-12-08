@@ -6,6 +6,9 @@
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
+> **接着做从这里开始（2026-12-08，晚）**
+> 退出机制讨论的结论（计划书 `#exitdesign`）：phase 里不能有反馈；E2 的 ε_b·M c² 是翻倍上限，不采用；温度、f_res 储气库、绝对 Ṁ_crit、部分耦合 f_c 都已否决。现在测试 phase 内 Eddington cap（新参数 `lrd_max_eddington_fraction`，commit `1a4a2900a`）：`/gpfs/dbi224/LRD/LRD_cap{3,10,30}`，jobs 1678854/1678855/1678856，T3 设置，f_in 1，f_out 0.5，只留安全质量上限 1e8。看：自然退出 vs 撞上限的比例、episode 时长、退出质量、10^6.75–7.75 的 BH 数、phase 中数密度。结果出来后再定 E2 的最终形式（f_rel 0/1 加在选定出口上）。
+
 > **接着做从这里开始（2026-12-08）**
 > 检查 run 结果（计划书新增 "Check results" 一节，图 `figures/08_exit_checks.png`、`09_e1_runaway.png`，脚本 `scripts/08_exit_checks.py`）：E0（1666938）和 E2（1666940）都跑到 z=4，无 NaN，进入/退出正常；E0 最重 BH 9.0e6、>1e6 的 125 个（T4 只有 20 个），episode 卡在 10 Myr；E2 最重 4.7e6、>1e6 的 22 个，几乎等于 T4（ε_b=0.15 只是"每段翻倍"上限）。E1（1666939）在 z=10.17 崩溃：kernel（0.51 pkpc，3.2e8 M☉，约占所在 FOF 晕气体的 10%，即整个中心星系的气体），gas limit ≫ Eddington，BH 长到 4–8e8 才退出；崩溃点 `black_holes.h:1387` 动力学质量变负（推测：高 spin 时 ε 之和 ≈2，再乘上 4e8 BH 的超 Eddington Ṁ，未验证）。决定：放弃 E1 单独使用；接下来讨论模型修改（E_bind 物理化、c_s³/G 供气上限等）。Dominik 推荐的文献是 Latif, Schleicher et al. 2013（MNRAS 436, 2989，直接坍缩种子；sink + 不含反馈，无终止机制），不能直接用在本分辨率。
 
@@ -53,6 +56,7 @@
 | 2026-12-04 | 实现退出机制（commit `54b2ff968`） | hysteresis、E0（时长/质量/段数上限）、E1（吸积受 M_avail/t_ff 约束）、LRD 期间按质量增长限制时间步、8 个新输出；全部只在开 LRD 时生效。提交 `LRD_E1_check`（job 1612966） | `LRD_confined_feedback.md` §8 |
 | 2026-12-04 | 实现 E2（commit `7f715602c`），提交 E0、E2 检查 run（jobs 1612973、1613160） | E2：被困能量作为总预算，退出时按模型自身效率分配到 thermal / jet；计划书加 Implementation status | `LRD_confined_feedback.md` §8，计划书 |
 | 2026-12-08 | E0/E1/E2 检查 run 结果（重提交 1666938/39/40） | E0、E2 稳定到 z=4；E1 失控后崩溃，放弃单独使用；计划书加 Check results 一节和图 6、7 | 计划书 `#checks` |
+| 2026-12-08 | 退出机制讨论；加 phase 内 Eddington cap（commit `1a4a2900a`），提交 cap=3/10/30 测试（jobs 1678854–56） | 否决温度、f_res、绝对 Ṁ_crit、部分耦合；文献：Latif+2013、Schleicher+2013（0.14 M☉/yr 是形成 quasi-star 的条件）；LRD Eddington 比文献表 | 计划书 `#exitdesign`，`LRD_confined_feedback.md` §8.1 |
 
 ---
 
