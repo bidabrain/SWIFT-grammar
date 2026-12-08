@@ -1,10 +1,13 @@
 # LRD 项目时间线与现状
 
-最后更新：2026-12-04
+最后更新：2026-12-09
 代码：`~/opt/SWIFT-LRD-dev`，branch `lrd_dev`（remote `origin/lrd_dev`），模型 `SPIN_JET_EAGLE-XL`。从 2026-12-04 起，LRD 开发都在这里进行；`~/opt/SWIFT-LRD`（branch `LRD`）保持不动，留给标定等其他项目使用
 测试目录：`grammar:/gpfs/dbi224/LRD/`
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
+
+> **接着做从这里开始（2026-12-09）**
+> cap 测试结果（计划书 `#captests`，图 8、9，`scripts/10_cap_tests.py`）：phase 内 cap 只减慢增长、不能带来退出。cap3 到 z=4 有 64 个 BH 撞上 1e8 安全上限，cap30 有 172 个（第一个在 z=12.4）；其余 77–94% 的 BH 靠 f_raw<f_out 自然退出，中位时长 14–19 Myr。退出后 1e8 的 BH 反馈清空 kernel、几乎不再长，所以最终质量由退出点决定。cap3 在 10^6.75–7.75 有 86 个 BH（预期 3–14），phase 中数密度 ~1e-3（高于观测带 3–10×）。cap10 在 z=8.4 段错误（`runner_do_stars_sort`，和 LRD_base_free 以前的崩溃同一处，与 LRD 无关），已从 restart 续跑：job 1680475。**待用户决定 E2 最终形式**：A（推荐）cap3 + M_LRD,max（按观测 LRD 质量标定，3e7 或 6e7）+ f_rel=1；B 按 e-folding 数限制时长；C 为 A 加更严格的 f_in。
 
 > **接着做从这里开始（2026-12-08，晚）**
 > 退出机制讨论的结论（计划书 `#exitdesign`）：phase 里不能有反馈；E2 的 ε_b·M c² 是翻倍上限，不采用；温度、f_res 储气库、绝对 Ṁ_crit、部分耦合 f_c 都已否决。现在测试 phase 内 Eddington cap（新参数 `lrd_max_eddington_fraction`，commit `1a4a2900a`）：`/gpfs/dbi224/LRD/LRD_cap{3,10,30}`，jobs 1678854/1678855/1678856，T3 设置，f_in 1，f_out 0.5，只留安全质量上限 1e8。看：自然退出 vs 撞上限的比例、episode 时长、退出质量、10^6.75–7.75 的 BH 数、phase 中数密度。结果出来后再定 E2 的最终形式（f_rel 0/1 加在选定出口上）。
@@ -57,6 +60,7 @@
 | 2026-12-04 | 实现 E2（commit `7f715602c`），提交 E0、E2 检查 run（jobs 1612973、1613160） | E2：被困能量作为总预算，退出时按模型自身效率分配到 thermal / jet；计划书加 Implementation status | `LRD_confined_feedback.md` §8，计划书 |
 | 2026-12-08 | E0/E1/E2 检查 run 结果（重提交 1666938/39/40） | E0、E2 稳定到 z=4；E1 失控后崩溃，放弃单独使用；计划书加 Check results 一节和图 6、7 | 计划书 `#checks` |
 | 2026-12-08 | 退出机制讨论；加 phase 内 Eddington cap（commit `1a4a2900a`），提交 cap=3/10/30 测试（jobs 1678854–56） | 否决温度、f_res、绝对 Ṁ_crit、部分耦合；文献：Latif+2013、Schleicher+2013（0.14 M☉/yr 是形成 quasi-star 的条件）；LRD Eddington 比文献表 | 计划书 `#exitdesign`，`LRD_confined_feedback.md` §8.1 |
+| 2026-12-09 | cap 测试结果（cap3、cap30 到 z=4；cap10 在 z=8.4 段错误，restart job 1680475） | 单靠 cap 不能退出：64 / 172 个 BH 撞上 1e8 上限；自然退出中位 14–19 Myr；BH 过多。提出 E2 方案 A/B/C 待定 | 计划书 `#captests`，`scripts/10_cap_tests.py` |
 
 ---
 
