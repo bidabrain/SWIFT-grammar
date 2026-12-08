@@ -6,6 +6,9 @@
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
+> **接着做从这里开始（2026-12-08）**
+> 检查 run 结果（计划书新增 "Check results" 一节，图 `figures/08_exit_checks.png`、`09_e1_runaway.png`，脚本 `scripts/08_exit_checks.py`）：E0（1666938）和 E2（1666940）都跑到 z=4，无 NaN，进入/退出正常；E0 最重 BH 9.0e6、>1e6 的 125 个（T4 只有 20 个），episode 卡在 10 Myr；E2 最重 4.7e6、>1e6 的 22 个，几乎等于 T4（ε_b=0.15 只是"每段翻倍"上限）。E1（1666939）在 z=10.17 崩溃：kernel 气体 ~1e8 M☉ 等于整个晕，gas limit ≫ Eddington，BH 长到 4–8e8 才退出；崩溃点 `black_holes.h:1387` 动力学质量变负（推测：高 spin 时 ε 之和 ≈2，再乘上 4e8 BH 的超 Eddington Ṁ，未验证）。决定：放弃 E1 单独使用；接下来讨论模型修改（E_bind 物理化、c_s³/G 供气上限等）。Dominik 推荐的文献是 Latif, Schleicher et al. 2013（MNRAS 436, 2989，直接坍缩种子；sink + 不含反馈，无终止机制），不能直接用在本分辨率。
+
 > **接着做从这里开始（2026-12-04，晚）**
 > 0. 退出机制已实现（commit `54b2ff968`，只在 `use_lrd_confinement: 1` 时起作用；设计见 `LRD_confined_feedback.md` §8）。检查 run `/gpfs/dbi224/LRD/LRD_E1_check`（T3 设置 + E1，f_out=0.5，跑到 z=4，4 节点）已提交为 job 1612966（2026-12-04 启动即失败：run 目录缺 yieldtables/、photometry/ 和冷却表；补齐后 2026-12-07 重新提交为 E0 1666938、E1 1666939、E2 1666940）；对照 `/gpfs/dbi224/LRD/LRD_E0_check`（T3 + E0：质量上限 10×M_seed、每段最长 10 Myr，E1 关，其余相同）为 job 1612973。两个都要检查：先看 BH 是否进入并退出 LRD、有无 NaN、时间步是否被卡住、退出时的 M_BH（预期 1e7–1e8）。新 bpart 结构读不了旧 restart。E2 已实现（commit `7f715602c`：被困能量记成一笔总预算，退出时按退出时刻模型自身的效率分给 thermal / jet；E_bind 暂用 ε_b·M_sub c²），检查 run `/gpfs/dbi224/LRD/LRD_E2_check`（ε_b=0.15，f_rel=1）为 job 1613160；计划书已更新（Implementation status 一节）；B1 暂不做（会影响不开 LRD 的 run）。
 >
@@ -49,6 +52,7 @@
 | 2026-12-04 | 组会报告：思路、计划、T1–T4 结果，6 张图 | 报告和可复现的脚本 | `/gpfs/dbi224/group_meeting/LRD/2026-12-04/` |
 | 2026-12-04 | 实现退出机制（commit `54b2ff968`） | hysteresis、E0（时长/质量/段数上限）、E1（吸积受 M_avail/t_ff 约束）、LRD 期间按质量增长限制时间步、8 个新输出；全部只在开 LRD 时生效。提交 `LRD_E1_check`（job 1612966） | `LRD_confined_feedback.md` §8 |
 | 2026-12-04 | 实现 E2（commit `7f715602c`），提交 E0、E2 检查 run（jobs 1612973、1613160） | E2：被困能量作为总预算，退出时按模型自身效率分配到 thermal / jet；计划书加 Implementation status | `LRD_confined_feedback.md` §8，计划书 |
+| 2026-12-08 | E0/E1/E2 检查 run 结果（重提交 1666938/39/40） | E0、E2 稳定到 z=4；E1 失控后崩溃，放弃单独使用；计划书加 Check results 一节和图 6、7 | 计划书 `#checks` |
 
 ---
 
@@ -81,7 +85,7 @@
 
 ## 5. 待办（按优先级）
 
-- [x] **加退出机制（必须）**：E0、E1、E2 都已实现（2026-12-04）；待 `LRD_E0/E1/E2_check` 验证。 首选：subgrid 吸积受可用气体约束。邻居都被 nibble 到下限、M_sub ≥ M_dyn 时，吸积率随之降低，f_Edd,raw 掉回阈值以下，BH 自动退出 LRD 并恢复反馈。这对应 Dominik 说的"气体耗尽"。备选或补充：LRD 期间把能量存进单独的 reservoir，超过包层束缚能时一次性释放并退出（"能量延迟释放"，同时回答了 `LRD_confined_feedback.md` §6 里"confinement = lost vs delayed?"的问题）。
+- [x] **加退出机制（必须）**：E0、E1、E2 都已实现（2026-12-04）；2026-12-08 验证：E0、E2 通过，E1 失控（见计划书 Check results）。 首选：subgrid 吸积受可用气体约束。邻居都被 nibble 到下限、M_sub ≥ M_dyn 时，吸积率随之降低，f_Edd,raw 掉回阈值以下，BH 自动退出 LRD 并恢复反馈。这对应 Dominik 说的"气体耗尽"。备选或补充：LRD 期间把能量存进单独的 reservoir，超过包层束缚能时一次性释放并退出（"能量延迟释放"，同时回答了 `LRD_confined_feedback.md` §6 里"confinement = lost vs delayed?"的问题）。
 - [x] **跑对照组：均匀 ×30、上限 100、gate 关**（`LRD_boost_noLRD`，job 1333446）。2026-11-26 跑完到 z=0，结论见 §3 第 6–8 条。
 - [ ] **处理过度 quench**：boost 只在 z>z_c、只对 M_BH≪m_gas 或只在 LRD 阶段起作用，或者降低 α（如 10）；和 base 比较 z=0 的 GSMF。
 - [ ] 查清 T4 在 z=0 的 BH 数为什么比 base 多（23810 对 18518）。
