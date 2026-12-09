@@ -6,6 +6,9 @@
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
+> **接着做从这里开始（2026-12-09，晚）**
+> 决定采用方案 A（计划书 `#captests` 的 "Discussion and decision"）：cap 3 + 质量上限 M_LRD,max（不可再进入），关掉时间上限，α=30、f_in=1 不变。已提交：`/gpfs/dbi224/LRD/LRD_A300_rel1`（job 1686372，3e7，释放 f_rel=1）、`LRD_A300_rel0`（1686373，3e7，不释放）、`LRD_A600_rel1`（1686374，6e7，释放）。跑完后用 `scripts/12_obs_all_tests.py` 同样的方式和观测比（10^6.75–7.75 的 BH 数对 3–14，BHMF 对 Taylor+2024，phase 中数密度对观测带），释放组再看 M*/SFRD。讨论要点：进入数量基本对，问题是增长；α 对进入是陡开关（T4 中 f_raw ≤ 1.9），不适合调；E0 缩短时间方向相反；cap 按观测 1–20 都可以，按出现时间选 3。
+
 > **接着做从这里开始（2026-12-09）**
 > cap 测试结果（计划书 `#captests`，图 8、9，`scripts/10_cap_tests.py`）：phase 内 cap 只减慢增长、不能带来退出。cap3/10/30 到 z=4 分别有 64/216/172 个 BH 撞上 1e8 安全上限（cap30 第一个在 z=12.4）；其余 77–94% 的 BH 靠 f_raw<f_out 自然退出，中位时长 14–19 Myr。退出后 1e8 的 BH 反馈清空 kernel、几乎不再长，所以最终质量由退出点决定。cap3 在 10^6.75–7.75 有 86 个 BH（预期 3–14），phase 中数密度 ~1e-3（高于观测带 3–10×）。cap10 在 z=8.4 段错误一次（`runner_do_stars_sort`，和 LRD_base_free 以前的崩溃同一处，与 LRD 无关），从 restart 续跑（job 1680475）到 z=4，没有再出错。**待用户决定 E2 最终形式**：A（推荐）cap3 + M_LRD,max（按观测 LRD 质量标定，3e7 或 6e7）+ f_rel=1；B 按 e-folding 数限制时长；C 为 A 加更严格的 f_in。
 
@@ -61,6 +64,7 @@
 | 2026-12-08 | E0/E1/E2 检查 run 结果（重提交 1666938/39/40） | E0、E2 稳定到 z=4；E1 失控后崩溃，放弃单独使用；计划书加 Check results 一节和图 6、7 | 计划书 `#checks` |
 | 2026-12-08 | 退出机制讨论；加 phase 内 Eddington cap（commit `1a4a2900a`），提交 cap=3/10/30 测试（jobs 1678854–56） | 否决温度、f_res、绝对 Ṁ_crit、部分耦合；文献：Latif+2013、Schleicher+2013（0.14 M☉/yr 是形成 quasi-star 的条件）；LRD Eddington 比文献表 | 计划书 `#exitdesign`，`LRD_confined_feedback.md` §8.1 |
 | 2026-12-09 | cap 测试结果（三档都到 z=4；cap10 在 z=8.4 段错误一次，restart job 1680475 跑完） | 单靠 cap 不能退出：64 / 216 / 172 个 BH 撞上 1e8 上限；自然退出中位 14–19 Myr；BH 过多。提出 E2 方案 A/B/C 待定 | 计划书 `#captests`，`scripts/10_cap_tests.py` |
+| 2026-12-09 | 所有测试和观测对比（计划书图 10，`scripts/12_obs_all_tests.py`）；决定方案 A，提交 A300_rel1 / A300_rel0 / A600_rel1（jobs 1686372–74） | 进入数量基本对（1.3–3.2×），LRD 质量段：T1/T4/E0/E2 太少，cap 测试太多；α、E0 时间上限不适合调 | 计划书 `#captests` |
 
 ---
 
