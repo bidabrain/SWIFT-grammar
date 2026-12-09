@@ -1,10 +1,13 @@
 # LRD 项目时间线与现状
 
-最后更新：2026-12-09
+最后更新：2026-12-10
 代码：`~/opt/SWIFT-LRD-dev`，branch `lrd_dev`（remote `origin/lrd_dev`），模型 `SPIN_JET_EAGLE-XL`。从 2026-12-04 起，LRD 开发都在这里进行；`~/opt/SWIFT-LRD`（branch `LRD`）保持不动，留给标定等其他项目使用
 测试目录：`grammar:/gpfs/dbi224/LRD/`
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
+
+> **接着做从这里开始（2026-12-10）**
+> 方案 A 三组跑完（计划书 `#optionA`，图 11，`scripts/13_optionA.py`）。发现退出步的数值 bug：phase 里按"每步长 ≤10%"选的 dt 沿用到退出那一步，但那一步已经没有 phase cap、按全局 cap 100 吸积，撞质量上限的 BH 在一步里长 ×1.3（cap30）到 ×2.4（cap3），并一次性注入大量反馈。已修（commit `1c05c55ee`：退出那一步仍用 phase 的 cap），编译 job 1688695。cap 测试和 A 组里 10^7.5 以上的质量和撞上限 BH 退出后的行为都受影响。能读出的结论：撞上限的 BH 太多（进入的 5–10%，A300 有 72–102 个），修好后 LRD 质量段约 100 个（预期 3–14）；释放让进入少 14%、大 BH 少约 1/3、M*(z=4) 从 0.83 降到 0.63 T1；A300 和 A600 在质量段几乎一样。**待用户决定**：用新 binary 重跑 A300 release，另外减少失控 BH（phase cap 2，或 f_in 1.2–1.3），并查 release 的 GSMF 代价。
 
 > **接着做从这里开始（2026-12-09，晚）**
 > 决定采用方案 A（计划书 `#captests` 的 "Discussion and decision"）：cap 3 + 质量上限 M_LRD,max（不可再进入），关掉时间上限，α=30、f_in=1 不变。已提交：`/gpfs/dbi224/LRD/LRD_A300_rel1`（job 1686372，3e7，释放 f_rel=1）、`LRD_A300_rel0`（1686373，3e7，不释放）、`LRD_A600_rel1`（1686374，6e7，释放）。跑完后用 `scripts/12_obs_all_tests.py` 同样的方式和观测比（10^6.75–7.75 的 BH 数对 3–14，BHMF 对 Taylor+2024，phase 中数密度对观测带），释放组再看 M*/SFRD。讨论要点：进入数量基本对，问题是增长；α 对进入是陡开关（T4 中 f_raw ≤ 1.9），不适合调；E0 缩短时间方向相反；cap 按观测 1–20 都可以，按出现时间选 3。
@@ -65,6 +68,7 @@
 | 2026-12-08 | 退出机制讨论；加 phase 内 Eddington cap（commit `1a4a2900a`），提交 cap=3/10/30 测试（jobs 1678854–56） | 否决温度、f_res、绝对 Ṁ_crit、部分耦合；文献：Latif+2013、Schleicher+2013（0.14 M☉/yr 是形成 quasi-star 的条件）；LRD Eddington 比文献表 | 计划书 `#exitdesign`，`LRD_confined_feedback.md` §8.1 |
 | 2026-12-09 | cap 测试结果（三档都到 z=4；cap10 在 z=8.4 段错误一次，restart job 1680475 跑完） | 单靠 cap 不能退出：64 / 216 / 172 个 BH 撞上 1e8 上限；自然退出中位 14–19 Myr；BH 过多。提出 E2 方案 A/B/C 待定 | 计划书 `#captests`，`scripts/10_cap_tests.py` |
 | 2026-12-09 | 所有测试和观测对比（计划书图 10，`scripts/12_obs_all_tests.py`）；决定方案 A，提交 A300_rel1 / A300_rel0 / A600_rel1（jobs 1686372–74） | 进入数量基本对（1.3–3.2×），LRD 质量段：T1/T4/E0/E2 太少，cap 测试太多；α、E0 时间上限不适合调 | 计划书 `#captests` |
+| 2026-12-10 | 方案 A 结果；修复退出步 bug（commit `1c05c55ee`） | 质量上限被退出步的 ×2.4 跳变破坏；撞上限 BH 太多；释放使 M* 降到 0.63 T1 | 计划书 `#optionA`，`scripts/13_optionA.py` |
 
 ---
 
