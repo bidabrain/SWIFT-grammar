@@ -1107,7 +1107,13 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
       }
     }
 
-    if (bp->in_lrd_phase) {
+    /* The caps of the phase also apply in the step in which the BH leaves
+     * it: that step's dt was chosen in the phase (growth limit at the
+     * phase's rate), and lifting the caps for it let a BH that exits at
+     * the mass limit grow by up to lrd_max_mass_growth_per_step x f_Edd /
+     * lrd_max_eddington_fraction in that one step (x2.4 for a phase cap of
+     * 3). From the next step on, dt follows the feedback again. */
+    if (bp->in_lrd_phase || lrd_just_exited) {
       /* E1: in the phase, the BH cannot accrete faster than the gas supply */
       accr_rate = min(accr_rate, accr_rate_gas_limit);
       /* Eddington cap of the phase (lrd_max_eddington_fraction, default
@@ -1115,6 +1121,8 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
        * has no effect. Entry/exit use the raw ratio, before both caps. */
       accr_rate =
           min(accr_rate, props->lrd_max_eddington_fraction * Eddington_rate);
+    }
+    if (bp->in_lrd_phase) {
       bp->lrd_episode_time += dt;
       bp->lrd_total_time += dt;
     }
