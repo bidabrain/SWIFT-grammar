@@ -189,7 +189,7 @@ INLINE static void black_holes_write_particles(const struct bpart *bparts,
                                                const int with_cosmology) {
 
   /* Say how much we want to write */
-  *num_fields = 76;
+  *num_fields = 77;
 
   /* List what we want to write */
   list[0] = io_make_output_field_convert_bpart(
@@ -674,6 +674,13 @@ INLINE static void black_holes_write_particles(const struct bpart *bparts,
       lrd_released_energy, /*can convert to comoving=*/0,
       "Cumulative confined LRD energy released into the feedback reservoirs "
       "at the end of LRD episodes (E2, lrd_energy_release).");
+
+  list[76] = io_make_output_field(
+      "LRDEntryAccretionRates", FLOAT, 1, UNIT_CONV_MASS_PER_UNIT_TIME, 0.f,
+      bparts, lrd_entry_accretion_rate,
+      "Physical accretion rate (after the LRD phase caps) in the step of the "
+      "last LRD entry; the phase rate is limited to "
+      "lrd_max_accretion_rate_over_entry times this value. 0 if never.");
 
 #ifdef DEBUG_INTERACTIONS_BLACK_HOLES
 

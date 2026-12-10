@@ -175,6 +175,13 @@ struct black_holes_props {
    * phase (replaces f_Edd there; default f_Edd, i.e. no change) */
   float lrd_max_eddington_fraction;
 
+  /*! Limit the accretion rate in the LRD phase to this factor times the
+   * (phase-capped) accretion rate at entry, X * Mdot_entry (0 = off). The
+   * supply from resolved scales cannot rise while the gas is depleted below
+   * the resolution, so growth in the phase is linear rather than exponential
+   * (suggestion of D. Schleicher, 2026-12). */
+  float lrd_max_accretion_rate_over_entry;
+
   /*! E2: release the confined energy when the BH leaves the LRD phase */
   int lrd_energy_release;
 
@@ -649,6 +656,13 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
     if (bp->lrd_max_eddington_fraction <= 0.f)
       error("SPINJETAGN:lrd_max_eddington_fraction must be > 0 (got %g).",
             bp->lrd_max_eddington_fraction);
+    bp->lrd_max_accretion_rate_over_entry = parser_get_opt_param_float(
+        params, "SPINJETAGN:lrd_max_accretion_rate_over_entry", 0.f);
+    if (bp->lrd_max_accretion_rate_over_entry < 0.f)
+      error(
+          "SPINJETAGN:lrd_max_accretion_rate_over_entry must be >= 0 (got "
+          "%g; 0 = off).",
+          bp->lrd_max_accretion_rate_over_entry);
 
     bp->lrd_energy_release =
         parser_get_opt_param_int(params, "SPINJETAGN:lrd_energy_release", 0);
@@ -703,6 +717,7 @@ INLINE static void black_holes_props_init(struct black_holes_props *bp,
     bp->lrd_gas_limited = 0;
     bp->lrd_max_mass_growth_per_step = 0.1f;
     bp->lrd_max_eddington_fraction = bp->f_Edd;
+    bp->lrd_max_accretion_rate_over_entry = 0.f;
     bp->lrd_energy_release = 0;
     bp->lrd_release_fraction = 0.f;
     bp->lrd_release_thermal_only = 0;

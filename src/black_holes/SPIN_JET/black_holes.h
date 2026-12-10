@@ -277,6 +277,7 @@ __attribute__((always_inline)) INLINE static void black_holes_first_init_bpart(
   bp->lrd_confined_energy = 0.f;
   bp->lrd_episode_energy = 0.f;
   bp->lrd_released_energy = 0.f;
+  bp->lrd_entry_accretion_rate = 0.f;
   bp->eddington_fraction_gas_limited = 0.f;
   bp->jet_reservoir = 0.f;
   bp->total_jet_energy = 0.f;
@@ -1044,6 +1045,7 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
    * Eddington units). With the default parameters this reduces to the
    * original gate (in the phase iff f_raw > lrd_eddington_fraction). */
   int lrd_just_exited = 0;
+  int lrd_just_entered = 0;
   if (props->use_lrd_confinement) {
 
     double f_ctrl = eddington_fraction_unsuppressed;
@@ -1080,6 +1082,7 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
            bp->subgrid_mass < props->lrd_max_subgrid_mass);
       if (can_enter && f_ctrl > props->lrd_eddington_fraction) {
         bp->in_lrd_phase = 1;
+        lrd_just_entered = 1;
         bp->lrd_number_of_episodes++;
         bp->lrd_episode_time = 0.f;
         bp->lrd_last_entry_scale_factor = now;
@@ -1121,6 +1124,14 @@ __attribute__((always_inline)) INLINE static void black_holes_prepare_feedback(
        * has no effect. Entry/exit use the raw ratio, before both caps. */
       accr_rate =
           min(accr_rate, props->lrd_max_eddington_fraction * Eddington_rate);
+
+      /* Supply limit of the phase: at most X times the rate of the entry
+       * step (after the caps above). Applied from the entry step on, so the
+       * entry step itself is unchanged. */
+      if (lrd_just_entered) bp->lrd_entry_accretion_rate = accr_rate;
+      if (props->lrd_max_accretion_rate_over_entry > 0.f)
+        accr_rate = min(accr_rate, props->lrd_max_accretion_rate_over_entry *
+                                       (double)bp->lrd_entry_accretion_rate);
     }
     if (bp->in_lrd_phase) {
       bp->lrd_episode_time += dt;
@@ -1986,6 +1997,7 @@ INLINE static void black_holes_create_from_gas(
   bp->lrd_confined_energy = 0.f;
   bp->lrd_episode_energy = 0.f;
   bp->lrd_released_energy = 0.f;
+  bp->lrd_entry_accretion_rate = 0.f;
   bp->eddington_fraction_gas_limited = 0.f;
   bp->jet_reservoir = 0.f;
   bp->total_jet_energy = 0.f;

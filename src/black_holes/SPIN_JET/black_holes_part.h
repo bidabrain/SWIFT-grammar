@@ -259,6 +259,10 @@ struct bpart {
   /*! E2: cumulative confined energy released into the reservoirs */
   float lrd_released_energy;
 
+  /*! Accretion rate (after the phase caps) in the step of the last LRD
+   * entry; used with lrd_max_accretion_rate_over_entry */
+  float lrd_entry_accretion_rate;
+
   /*! Gas-limited accretion rate M_avail / t_ff in Eddington units (E1) */
   float eddington_fraction_gas_limited;
 
