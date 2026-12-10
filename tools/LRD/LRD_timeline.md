@@ -6,6 +6,9 @@
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
+> **接着做从这里开始（2026-12-10，晚）**
+> Dominik 回信（12-10）建议：(1) 真正移走吸积掉的气体；(2) phase 内吸积率 ≤ X × 进入时的吸积率。(1) 已有 nibbling（M_sub > M_dyn 后才扣气，种子 M_dyn≈1.4e7；每个邻居最多扣到 8.8e6），kernel ≈ 整个中心星系 3e8，加上 E1 已失败，判断无效。(2) 已实现：新参数 `lrd_max_accretion_rate_over_entry`（commit `84874b983`，默认 0 关；记录进入那一步经 phase cap 后的吸积率，新输出 `LRDEntryAccretionRates`；只在 LRD 开时起作用），编译 job 1691451，binary md5 2f60c43e…。已提交（均用新 binary，含退出步修复）：`/gpfs/dbi224/LRD/LRD_X3`（job 1691454，= LRD_cap3 + X=3，对照 cap3）和 `LRD_fin12`（job 1691455，= LRD_A300_rel1 + f_in=1.2，对照 A300 rel1；注意差异中也有 bug 修复的成分）。给 Dominik 的说明 PDF 与邮件稿：`/gpfs/dbi224/group_meeting/LRD/2026-12-10_dominik/`（图脚本 `2026-12-04_science_plan/scripts/14_dominik_figs.py`）。下一步：跑完后按 Fig. 10/11 的方式比较（10^6.75–7.75 的 BH 数对 3–14、撞上限个数、phase 中数密度、M*）。
+
 > **接着做从这里开始（2026-12-10）**
 > 方案 A 三组跑完（计划书 `#optionA`，图 11，`scripts/13_optionA.py`）。发现退出步的数值 bug：phase 里按"每步长 ≤10%"选的 dt 沿用到退出那一步，但那一步已经没有 phase cap、按全局 cap 100 吸积，撞质量上限的 BH 在一步里长 ×1.3（cap30）到 ×2.4（cap3），并一次性注入大量反馈。已修（commit `1c05c55ee`：退出那一步仍用 phase 的 cap），编译 job 1688695。cap 测试和 A 组里 10^7.5 以上的质量和撞上限 BH 退出后的行为都受影响。能读出的结论：撞上限的 BH 太多（进入的 5–10%，A300 有 72–102 个），修好后 LRD 质量段约 100 个（预期 3–14）；释放让进入少 14%、大 BH 少约 1/3、M*(z=4) 从 0.83 降到 0.63 T1；A300 和 A600 在质量段几乎一样。**待用户决定**：用新 binary 重跑 A300 release，另外减少失控 BH（phase cap 2，或 f_in 1.2–1.3），并查 release 的 GSMF 代价。
 
