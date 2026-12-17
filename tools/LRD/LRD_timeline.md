@@ -6,6 +6,9 @@
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
+> **接着做从这里开始（2026-12-17，深夜）**
+> 路线讨论定论：(a) 种子 1e6 **放弃**（与"light seed + LRD 代替 heavy seed"的项目动机冲突，至多以后作对照）；(b) 最低进入质量 1e6 **否决**（不开 LRD 时 z≥5.9 没有 >1e6 的 BH，T4 到 z=5.5 才有 1 个，LRD 会出现太晚）。进入的 BH 轻（中位 ~2.4e5，α=10/20/30 都一样）是 light seed 方案的前提，不是问题；α 和 f_in 只决定进入多少、不决定进入的是谁（X3 进入 1088、L>1e44 每快照 3.0；R1 进入 645、3.8），所以不再调 α 来解决亮度。问题在 phase 内的增长规则：只有 cap3 时按 3 Eddington 指数增长、冲到上限；X3 时线性增长、亮度封顶 3 L_entry（2e5 进入者 ≲7e43），中位 phase 时长 16–26 Myr 内长不大。Bondi ∝ M² 是 phase 外轻种子长不大、进入偏向重 BH 的原因，但 phase 内速率由 Eddington cap 和 X 决定。局部气体判据（gas available 用软化半径时尺度太大；nH 在 256³ 下实际是质量的函数）不能代替 f_raw，进入/退出保留 f_raw。已提交 **R4** `LRD_X10_fin12`（job 1768834，= R1 + X=10）和 **R4b** `LRD_X5_fin12`（job 1768835，= R1 + X=5），binary 2f60c43e。粗估（ε_r≈0.1）2e5 进入、待 100 Myr：X=10 → ~4e6、L ≲2.5e44；X=5 → ~2e6、L ≲1.2e44。跑完先诊断：phase 内是哪项限制在起作用、退出原因、时长分布、再进入比例。若仍太暗 → `lrd_min_episode_duration` 30–50 Myr 或降低 f_out；若太重太多 → `lrd_max_episode_duration` ~100 Myr 或 `lrd_max_number_of_episodes`；都不行 → 改按光度比数密度（观测质量可能高估），再考虑提高分辨率。
+
 > **接着做从这里开始（2026-12-17，晚）**
 > 亮度分析（计划书 `#lum`）：phase 中 BH 质量中位数 2–3e5、L_bol ~3e43；L>1e44 时平均每个快照 R0 6.3、X3 3.0、R1 3.8、R2b 1.4、R3 0.26（观测 3.3–14）。原因：X 限制把亮度封顶在进入时的 ~X 倍；只有进入时 ≳1e6 的 BH 才能亮过 1e44。更正：Taylor+2024 是宽线（活跃）AGN 的 BHMF，之前拿全部 BH 比、说"低质量段过多"不是同类比较。路线（待定）：(a) 种子 1e6（全局，α 需降到 ~3，要重新标定）；(b) LRD 最低进入质量 1e6（只影响 LRD）；(c) X=10。先做分析（亮度 cut 脚本、亮 BH 的进入质量、活跃 BH 的 BHMF），再并行测 (a)(b)。所有 run 的缩写和设置见计划书附录 `#simindex`。Dominik 邀请 2027-01-25/26 Sapienza LRD workshop 线上报告（≤15 min，work in progress），笔记和回信稿：`/gpfs/dbi224/group_meeting/LRD/2027-01-25_sapienza_workshop/workshop_plan.md`。
 
