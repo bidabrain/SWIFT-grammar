@@ -1,10 +1,13 @@
 # LRD 项目时间线与现状
 
-最后更新：2026-12-20
+最后更新：2026-12-21
 代码：`~/opt/SWIFT-LRD-dev`，branch `lrd_dev`（remote `origin/lrd_dev`），模型 `SPIN_JET_EAGLE-XL`。从 2026-12-04 起，LRD 开发都在这里进行；`~/opt/SWIFT-LRD`（branch `LRD`）保持不动，留给标定等其他项目使用
 测试目录：`grammar:/gpfs/dbi224/LRD/`
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
+
+> **接着做从这里开始（2026-12-21）**
+> 讨论：R4 的退出几乎全是 f_raw<0.5（R1/R4b/R4 到 z=4 各只有 1 个 BH 撞 1e8 安全上限；退出后下一快照 f_raw 中位 1.6e-4，95% <0.05，即核区气体被吃掉或扰动走，突然下降）；phase 总时长每个 BH 中位 23 Myr（p90 81），长到 >10^6.75 的累计 83 Myr、平均 2.9 段。phase 内 cap 3 的来历：12-08 测试 3/10/30，观测 Eddington 比 0.1–20 都允许，按大 BH 出现时间选 3（cap10/30 在 z≈11–12 就有 1e8）；有 X 后 cap 3 管长到 ~6–8×M_entry 之前，之后 X 管，cap 值未在有 X 时重新检验。**Future work（用户决定 2026-12-21）**：phase 内吸积换成 Hopkins & Quataert 2011 torque 吸积（Ṁ ∝ M^{1/6}，f_Edd ∝ M^{-5/6}，取代 X 的唯象上限；进入/退出仍用 Bondi f_raw；难点：R0 内 f_d/f_gas 在本分辨率下算不准，phase 中 58% 无星粒子；先可事后检验 Ṁ_torque 与 X·Ṁ_entry 是否相近）。现在：R4 跑到 z=0。SWIFT 的 restart 不能延长 a_end（time_base 由 a_begin/a_end 定，存在 restart 的 cosmology 结构里），所以从 IC 重跑：`/gpfs/dbi224/LRD/LRD_X10_fin12_z0`（= R4，a_end 1.0，4 节点 48 h，job 1797587；`mpirun_restart.sbatch` 备续跑；275 个快照，z=0 是 snap_0274）。分析脚本 `scripts/19_z0.py`（每个 FOF 一个中心星系，最低势能星粒子为中心，30 pkpc 孔径；SFRD 对 MD14、GSMF 对 Baldry+12、M_BH–M* 对 RV15、quenched 比例；`measure` 在计算节点）。T1/T4 已测：M*(z=0)/T1 T4 0.23；>1e10 的星系 129 vs 27；1e10–1e11 quenched 比例 0.12 vs 0.88；T4 的 M_BH–M* 在 RV15 早型关系上（T1 在 AGN 关系上）。R4 若和 T4 一样过度 quench → 用户已定的备选 α=20 + f_in 1.0 + X=10（注意 α 也是全局，可能同样问题）。
 
 > **接着做从这里开始（2026-12-20）**
 > R4 `LRD_X10_fin12`（X=10）和 R4b `LRD_X5_fin12`（X=5）跑到 z=4（计划书 `#xscan`，图 14–16，`scripts/17_X_scan.py`、`scripts/18_hosts.py`）。phase 中 L>1e44 的 BH 每快照（z 6–8 / 5–6 / 4–5）：R4 3.2/5.8/9.0，R4b 2.7/5.4/8.8，R1 2.0/2.6/6.0，R0 3.2/5.8/8.9（观测 3.3–14）；10^6.75–7.75 的 BH z=5.9/4.9/4.0：R4 2/5/12，R4b 0/3/5（R0 159）；进入 ~640，M*(z=4) 0.85 T1，都和 X 无关。亮的 BH 进入时只有 ~1.3e5（≥98% <3e5），进入时 Ṁ≈1.7–2.4 Ṁ_Edd，在 phase 中长 ×7.6/×9.8/×15.5（X=3/5/10）后才变亮，亮时中位质量 1.1/1.2/2.0e6。**更正**：之前说"只有进入时 ≳1e6 的才能亮"是错的。phase 内起作用的限制：约一半 BH 按 boost 后 Bondi 吸积（暗的那些），亮的 87–92% 由 X 限制。phase 时长不变（中位 22–23 Myr）。仍有问题：z 6–8 的亮 BH 在观测带下边缘、往 z=4 一直增加；z=4.9 没有 >10^6.75 的活跃 BH（Taylor 在 10^7.25 预期 ~5）；α=30 到 z=0 可能过度 quench。宿主（FOFGroupIDs + 10 pkpc 孔径）：phase 中 58% 没有星粒子、只有 3–4% ≥10 个，TNG50 的尺寸判据做不了；M_BH/M* 中位 ≳1.7e-2，亮的 ≳0.1（下限），对照 6.5e-4；同气体质量下 1 pkpc 内气体占 32–41%（对照 3%），气体 r_1/2 1.4–2.2 vs 4.4–5.2 pkpc（部分是进入条件本身造成的）。PGalF 对 ≤32 星粒子的 FoF 整体当一个星系，暂不需要。**建议 R4 作为工作 fiducial**；待用户决定：R4 从 z=4 restart 跑到 z=0（看 GSMF 和过度 quench）；若不行，α=20 + f_in 1.0 + X=10。
@@ -127,6 +130,8 @@
 
 - [x] **加退出机制（必须）**：E0、E1、E2 都已实现（2026-12-04）；2026-12-08 验证：E0、E2 通过，E1 失控（见计划书 Check results）。 首选：subgrid 吸积受可用气体约束。邻居都被 nibble 到下限、M_sub ≥ M_dyn 时，吸积率随之降低，f_Edd,raw 掉回阈值以下，BH 自动退出 LRD 并恢复反馈。这对应 Dominik 说的"气体耗尽"。备选或补充：LRD 期间把能量存进单独的 reservoir，超过包层束缚能时一次性释放并退出（"能量延迟释放"，同时回答了 `LRD_confined_feedback.md` §6 里"confinement = lost vs delayed?"的问题）。
 - [x] **跑对照组：均匀 ×30、上限 100、gate 关**（`LRD_boost_noLRD`，job 1333446）。2026-11-26 跑完到 z=0，结论见 §3 第 6–8 条。
+- [ ] **R4 到 z=0**（job 1797587）：跑完用 `scripts/19_z0.py` 比 T1/T4；不行则 α=20 + f_in 1.0 + X=10。
+- [ ] Future work：phase 内换 Hopkins & Quataert 2011 torque 吸积取代 X（见 2026-12-21）。
 - [ ] **处理过度 quench**：boost 只在 z>z_c、只对 M_BH≪m_gas 或只在 LRD 阶段起作用，或者降低 α（如 10）；和 base 比较 z=0 的 GSMF。
 - [ ] 查清 T4 在 z=0 的 BH 数为什么比 base 多（23810 对 18518）。
 - [ ] 加上退出机制后，用均匀 ×30、阈值 1 重跑 `LRD_base_boost`。重点看：gate 能不能触发、能不能退出、duty cycle、BH 质量函数（BHMF）、LRD 期间累计长出的质量（`LRDConfinedMasses`）、相邻 snapshot 之间 `LRDConfinedFlags` 是否频繁来回翻转。
