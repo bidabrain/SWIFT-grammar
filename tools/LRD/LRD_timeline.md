@@ -6,6 +6,9 @@
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
 
+> **接着做从这里开始（2026-12-24，深夜）**
+> 上游 SWIFT master 在 2026-12-18 已修 slim-disc 公式（88bd3f8e19 "Fix equations in spin-jet model"，robjmcgibbon；bug 由 03b564b0e 2024-04 引入；同 commit 还修了并合 spin 向量、warp 半径/角动量、thick 判据 edd_crit_thick，并改了 thick/slim 的热反馈只用 wind——这些尚未移植，待用户定）。Husko+2022（stac2278）没有 slim disc；Husko+2025（2410.09450）和 2509.05179 附录 D 的公式分母是 1.6/f_Edd、A 指数 −0.5639，与 Madau+14 一致，错误只在代码里。本地已全局修（commit 89de9021a：1/mdot + A 指数 −0.5639），binary md5 15326909（build job 1826227）。A 指数的上游 issue 用户决定不提交（草稿留在 `upstream_issue_slim_disc_A_exponent.md`）；gh 2.108.0 装在 ~/.local/bin，已登录 bidabrain。对旧测试的影响（R4 z≥4 事后估计）：phase 中 f_Edd 中位 1.55，ε_rad 中位 0.060→0.062，生长率中位不变（p90 ×1.27），亮的 BH 光度中位 ×0.66、L>1e44 计数 120→~153；不开 LRD 的 run（T1 f_raw<1）不受影响。修好后卡住的 BH 会继续长，但不会退出：kernel 内 ~5e8 M☉ 冷气体（SFR=0），BH 只吃 0.03–0.05 M☉/yr（X 限制），耗尽时间 >1e10 yr，f_raw ∝ M 更高 → 只能 ~3 Gyr 后撞 1e8。用户决定：先用新 binary 重跑 R4 到 z=0，只看低 z 是否还有 phase 中的 BH（不管 quenching）。R5 已取消（scancel 1820968）。已提交 `/gpfs/dbi224/LRD/LRD_X10_fin12_z0_slimfix`（= R4 z0 + 新 binary，job 1826634）；`scripts/19_z0.py` 已改为比较 R4 z0 与 slimfix。
+
 > **更正（2026-12-24 晚）**：停滞的真正原因是上游 `eps_slim_disc`（`black_holes_spin.h`，Husko 原版 f956bfa6d 就有）写错：Madau+14 Eq. 3 为 L/L_E = A[0.985/(ṁ⁻¹+B) + 0.015/(ṁ⁻¹+C)]（ṁ = Ṁ/(16L_E/c²)，拟合范围 0.001<ṁ<500），代码里分母用的是 ṁ 而不是 ṁ⁻¹；A 的指数论文 −0.5639，代码 −0.5693。按论文，a=0.96 时 f_Edd=0.1/0.56/1/3/10 的 ε = 0.26/0.21/0.18/0.11/0.05（低 ṁ 趋于 NT，平滑下降）；代码给 7.0/0.92/0.46/0.11/0.02（低 ṁ ∝1/ṁ 发散，高 ṁ 过小）。所以"用 slim 模式"本身没错，ṁ<1 也在拟合范围内；用正确公式不会停滞。代码只在 f≈2–3 附近碰巧对。影响：phase 中 slim 的 BH（f 1–3）ε 偏差 ±2×，快照 L 估计相应偏差；不开 LRD 的 run 中 slim 很少（f_raw 很少 >1），但这是上游 bug，修它会改变所有 slim 情况，需用户决定是否只在 LRD 开时修，及是否告知 Husko。修好后这些 BH 会继续长，但 f_raw 仍高（无反馈 → 核区气体冷而密：卡住的 BH n_H 0.2–0.5、c_s 7 km/s，其他 BH n_H~3e-4、c_s 31 km/s），仍不退出 → 退出条件问题依旧。
 
 > **接着做从这里开始（2026-12-24）**
@@ -139,7 +142,9 @@
 - [x] **加退出机制（必须）**：E0、E1、E2 都已实现（2026-12-04）；2026-12-08 验证：E0、E2 通过，E1 失控（见计划书 Check results）。 首选：subgrid 吸积受可用气体约束。邻居都被 nibble 到下限、M_sub ≥ M_dyn 时，吸积率随之降低，f_Edd,raw 掉回阈值以下，BH 自动退出 LRD 并恢复反馈。这对应 Dominik 说的"气体耗尽"。备选或补充：LRD 期间把能量存进单独的 reservoir，超过包层束缚能时一次性释放并退出（"能量延迟释放"，同时回答了 `LRD_confined_feedback.md` §6 里"confinement = lost vs delayed?"的问题）。
 - [x] **跑对照组：均匀 ×30、上限 100、gate 关**（`LRD_boost_noLRD`，job 1333446）。2026-11-26 跑完到 z=0，结论见 §3 第 6–8 条。
 - [x] R4 到 z=0（job 1797587）：过度 quench（M* 0.21 T1），见 2026-12-23。
-- [ ] **R5 `LRD_a20_X10_z0`**（job 1820968）：跑完用 `scripts/19_z0.py`（已含 R5）比 T1/T4/R4。
+- [ ] **R4 slimfix `LRD_X10_fin12_z0_slimfix`**（job 1826634）：低 z 是否还有 phase 中的 BH；R5 已取消。
+- [ ] 上游 88bd3f8e19 其他修复是否移植（并合 spin、warp、edd_crit_thick；thick/slim 热反馈改动属模型改动）。
+- [ ] 退出条件（若仍卡住）：截断后 f_Edd < f_out 退出，或时长上限。
 - [ ] Future work：phase 内换 Hopkins & Quataert 2011 torque 吸积取代 X（见 2026-12-21）。
 - [ ] **处理过度 quench**：boost 只在 z>z_c、只对 M_BH≪m_gas 或只在 LRD 阶段起作用，或者降低 α（如 10）；和 base 比较 z=0 的 GSMF。
 - [ ] 查清 T4 在 z=0 的 BH 数为什么比 base 多（23810 对 18518）。
