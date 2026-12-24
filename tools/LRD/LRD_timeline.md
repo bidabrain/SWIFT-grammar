@@ -1,10 +1,13 @@
 # LRD 项目时间线与现状
 
-最后更新：2026-12-23
+最后更新：2026-12-24
 代码：`~/opt/SWIFT-LRD-dev`，branch `lrd_dev`（remote `origin/lrd_dev`），模型 `SPIN_JET_EAGLE-XL`。从 2026-12-04 起，LRD 开发都在这里进行；`~/opt/SWIFT-LRD`（branch `LRD`）保持不动，留给标定等其他项目使用
 测试目录：`grammar:/gpfs/dbi224/LRD/`
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
+
+> **接着做从这里开始（2026-12-24）**
+> R4 z=0 在 z<2 仍有 3–9 个 BH 在 phase 中的原因已查明：是同一批 BH 卡在 phase 里几 Gyr（episode 3–6 Gyr），质量不长（例 ID 20543871 从 z=1.24 到 0.5 一直约 6.0e6），记录的 Ṁ = X·Ṁ_entry，f_Edd 固定在 0.556，|spin| 0.96，f_raw 5–190 所以永不退出。**代码问题**：`black_holes.h` ~1145–1149，phase 内选吸积模式用的是 boost 后未截断的 f_raw（>1 → slim disc），但 phase 的 cap/X 把实际 f_Edd 压到 <1；slim disc 的 Madau+14 效率 `eps_slim_disc` 在 ṁ<1 时 ∝1/ṁ 发散（a=0.96：f=0.56 时 ε_rad=0.92，加上 jet 0.048 → Σε≈1，delta_m_real≈0；f 更低时 Σε>1，质量下降），所以 BH 停在 Σε=1 的不动点上，不再长；gas 致密、无反馈 → f_raw 一直高 → 不退出。佐证：TotalRadiatedEnergies/c² 的增量 ≈ Ṁ·Δt（ε_rad≈1），TotalAccretedMasses 不变。快照里的模式/效率是步末按实际 f 重新选的（thin，ε 0.20），所以看不出来。只在 LRD 开时发生（phase 外全局 cap 100，raw 与实际只在 f>100 时不同）。z≥4 影响小：in-phase 450 个中 41 个（9%）处于"slim 且 f<1"，没有一个停滞，亮的 128 个都不受影响；z≤2 在 phase 中的几乎全是停滞的。修法（待用户定）：phase 内（含退出步）选模式前令 eddington_fraction = 截断后的 accr_rate/Ṁ_Edd；但修好后这些 BH 会按 X·Ṁ_entry 慢慢长、f_raw 仍高，可能一直待到 1e8 安全上限，所以可能还需要一个退出条件（如截断后 f_Edd < f_out 退出）。R5 用的是同一个 binary，也有此问题（但它的主要问题 α=20 的 quench 不受影响）。用户之前记得"z<4 LRD 很少"：之前没有开 LRD 的 run 跑过 z=4，那是 T4 中 f_raw>1 在 z<4 很少（0.12%）；R4 z<4 的新进入也确实少，尾巴来自不退出。
 
 > **接着做从这里开始（2026-12-23）**
 > R4 到 z=0（`LRD_X10_fin12_z0`，job 1797587，21.3 h）跑完（计划书 `#z0`，图 17 `figures/19_z0.png`，`scripts/19_z0.py`）。z≥4 重现 R4（N(LRD 质量) 2/6/12，亮 3.2/7.6/8.9，进入 659）。**z=0 不行：和 T4 一样过度 quench**：M*/T1 z=2/1/0 = 0.43/0.28/0.21（T4 0.46/0.30/0.23）；>1e10 星系 23（T1 129）；1e10–1e11 quenched 0.59（T1 0.12）；SFRD 与 T4 重合 → 原因是全局 α=30，phase 本身几乎不加 quench。ρ_BH 1.8× T1；584 个 BH 有过 phase（中位 2.9e6，26% 质量在 phase 中长）；M_BH–M* 在 RV15 早型关系上（T4 也是，主要是 boost）。phase 在 z≈3 后变少但不结束：z=4/3.2/2.6/2 有 29/20/15/4 个，z<2 仍 3–9 个（全部 L>1e44，M~5–8e6），z<1 时盒子里所有 L>1e44 的 BH 都在 phase 中（无反馈）——低 z 尾巴太多。按用户事先决定已提交备选 R5 `LRD_a20_X10_z0`（= R4 + α 20 + f_in 1.0，ICs→z=0，job 1820968）；α=20 仍是全局 boost，可能只减轻。待 R5 跑完后一起报告；可能的根本办法（待用户定）：boost 只用在 LRD 判据和 phase 内（phase 外 α=1），或只在高 z 起作用。
