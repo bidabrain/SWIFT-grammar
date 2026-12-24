@@ -1,10 +1,13 @@
 # LRD 项目时间线与现状
 
-最后更新：2026-12-24
+最后更新：2026-12-25
 代码：`~/opt/SWIFT-LRD-dev`，branch `lrd_dev`（remote `origin/lrd_dev`），模型 `SPIN_JET_EAGLE-XL`。从 2026-12-04 起，LRD 开发都在这里进行；`~/opt/SWIFT-LRD`（branch `LRD`）保持不动，留给标定等其他项目使用
 测试目录：`grammar:/gpfs/dbi224/LRD/`
 
 本文件是总索引：每个阶段做了什么、结论是什么、细节在哪个文件。新进展请按时间追加到第 2 节，并更新第 5 节的待办。
+
+> **接着做从这里开始（2026-12-25）**
+> 等 `LRD_X10_fin12_z0_slimfix`（job 1826634，R4 + slim 公式修复，ICs→z=0，预计 12-26 开始、~21 h）。目的：低 z 是否仍有 BH 卡在 phase 中（不管 quenching）。讨论结论：(1) f_out=0.5 是 12-04 定的迟滞（f_raw 由 SPH kernel 估计、逐步噪声大，单阈值会来回翻转），没测过 f_out=f_in；f_out 只能在 0.5–1.2 之间。(2) 靠 BH 吃空气体退出不可能（kernel 气体质量由分辨率定 ~30–50×1.8e7 ≈ 5–9e8 M☉；吸积率 ≤ X·3·Ṁ_Edd(M_entry)，1e5/1e6 进入者耗尽时间 ≳7/0.7 Gyr），与 bug 无关；具体卡住多少要看新 run。(3) 旧 R4 z0（有 bug）：647 个 episode 中 62 个 >200 Myr（最长 6.5 Gyr，有的 z=4.2 进入、~1 Gyr）；快照中 f_raw 最小值低于 0.8/1.0/1.2 的只有 4/6/17 个 → 调 f_out 放不出大多数；它们真实 f_Edd 最低 0.1–0.56。(4) 若新 run 仍卡住且 f_raw 一直 > f_in → 加时间退出：现成参数 `lrd_max_episode_duration_Myr`，但必须配**重新进入条件**（否则到时退出后 f_raw 仍 25–110，下一步立刻再进入）：推荐"退出后 f_raw 须先降到 f_out 以下才可再进入"（新状态标记，只在 LRD 开时），备选冷却时间或 `lrd_max_number_of_episodes`。t_max 下限约 200–300 Myr（LRD 质量的 BH phase 累计 80–100 Myr，单段可 >100 Myr），按新 run 中 z≥4 亮 BH 的 episode 时长定。备选规则：截断后真实 f_Edd < f_out 退出（同样需重新进入条件）。**跑完后的步骤**：`scripts/20_long_episodes.py`（待写）逐 episode 统计时长、f_raw 最小/中位、真实 f_Edd 最小、退出原因；比较 f_out 0.8/1.0/1.2、真实 f_Edd<0.5、t_max 200/300 Myr 各能放出多少长 episode、截掉多少 z≥4 亮 LRD；选定后改代码，先跑到 z=4 检查，再到 z=0。
 
 > **接着做从这里开始（2026-12-24，深夜）**
 > 上游 SWIFT master 在 2026-12-18 已修 slim-disc 公式（88bd3f8e19 "Fix equations in spin-jet model"，robjmcgibbon；bug 由 03b564b0e 2024-04 引入；同 commit 还修了并合 spin 向量、warp 半径/角动量、thick 判据 edd_crit_thick，并改了 thick/slim 的热反馈只用 wind——这些尚未移植，待用户定）。Husko+2022（stac2278）没有 slim disc；Husko+2025（2410.09450）和 2509.05179 附录 D 的公式分母是 1.6/f_Edd、A 指数 −0.5639，与 Madau+14 一致，错误只在代码里。本地已全局修（commit 89de9021a：1/mdot + A 指数 −0.5639），binary md5 15326909（build job 1826227）。A 指数的上游 issue 用户决定不提交（草稿留在 `upstream_issue_slim_disc_A_exponent.md`）；gh 2.108.0 装在 ~/.local/bin，已登录 bidabrain。对旧测试的影响（R4 z≥4 事后估计）：phase 中 f_Edd 中位 1.55，ε_rad 中位 0.060→0.062，生长率中位不变（p90 ×1.27），亮的 BH 光度中位 ×0.66、L>1e44 计数 120→~153；不开 LRD 的 run（T1 f_raw<1）不受影响。修好后卡住的 BH 会继续长，但不会退出：kernel 内 ~5e8 M☉ 冷气体（SFR=0），BH 只吃 0.03–0.05 M☉/yr（X 限制），耗尽时间 >1e10 yr，f_raw ∝ M 更高 → 只能 ~3 Gyr 后撞 1e8。用户决定：先用新 binary 重跑 R4 到 z=0，只看低 z 是否还有 phase 中的 BH（不管 quenching）。R5 已取消（scancel 1820968）。已提交 `/gpfs/dbi224/LRD/LRD_X10_fin12_z0_slimfix`（= R4 z0 + 新 binary，job 1826634）；`scripts/19_z0.py` 已改为比较 R4 z0 与 slimfix。
@@ -144,7 +147,7 @@
 - [x] R4 到 z=0（job 1797587）：过度 quench（M* 0.21 T1），见 2026-12-23。
 - [ ] **R4 slimfix `LRD_X10_fin12_z0_slimfix`**（job 1826634）：低 z 是否还有 phase 中的 BH；R5 已取消。
 - [ ] 上游 88bd3f8e19 其他修复是否移植（并合 spin、warp、edd_crit_thick；thick/slim 热反馈改动属模型改动）。
-- [ ] 退出条件（若仍卡住）：截断后 f_Edd < f_out 退出，或时长上限。
+- [ ] 退出条件（若 slimfix 仍卡住）：按 2026-12-25 的比较方案选（时长上限 200–300 Myr + 重新进入须 f_raw 先 < f_out；或截断后 f_Edd < f_out）。
 - [ ] Future work：phase 内换 Hopkins & Quataert 2011 torque 吸积取代 X（见 2026-12-21）。
 - [ ] **处理过度 quench**：boost 只在 z>z_c、只对 M_BH≪m_gas 或只在 LRD 阶段起作用，或者降低 α（如 10）；和 base 比较 z=0 的 GSMF。
 - [ ] 查清 T4 在 z=0 的 BH 数为什么比 base 多（23810 对 18518）。
