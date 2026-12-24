@@ -472,7 +472,7 @@ __attribute__((always_inline)) INLINE static float eps_slim_disc(float a,
                                                                  float mdot) {
   const float B = powf(4.627f - 4.445f * a, -0.5524f);
   const float C = powf(827.3f - 718.1f * a, -0.706f);
-  const float A = powf(0.9663f - 0.9292f * a, -0.5693f);
+  const float A = powf(0.9663f - 0.9292f * a, -0.5639f); /* Eqn 4 */
 
 #ifdef SWIFT_DEBUG_CHECKS
   if (mdot <= 0.f) {
@@ -500,8 +500,12 @@ __attribute__((always_inline)) INLINE static float eps_slim_disc(float a,
      M_Edd = L_Edd / (eps_rad_constant * c^2). Also note that mdot = f_Edd in
      our notation. */
 
+  /* Madau et al. (2014), Eqn 3: the denominators contain the inverse of the
+     normalised accretion rate, m_E / m (as in upstream SWIFT 88bd3f8e19).
+     With mdot instead of 1 / mdot the efficiency diverged as 1 / mdot below
+     the Eddington rate and was too small above it. */
   return (constant_rad_efficiency / mdot) *
-         (0.985f / (B + mdot) + 0.015f / (C + mdot)) * A;
+         (0.985f / (B + 1.f / mdot) + 0.015f / (C + 1.f / mdot)) * A;
 }
 
 /**
